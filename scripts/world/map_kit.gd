@@ -59,6 +59,7 @@ func env(o: Dictionary) -> void:
 	var sun := DirectionalLight3D.new(); sun.name = "Sun"
 	sun.rotation_degrees = o.get("sun_dir", Vector3(-48, 35, 0))
 	sun.light_color = o.get("sun_color", Color("d5e2f0")); sun.light_energy = o.get("sun_energy", 1.1)
+	sun.light_specular = 0.35                                     # wet ground glints, it never blows out to white
 	sun.shadow_enabled = true; sun.directional_shadow_max_distance = 110.0
 	root.add_child(sun)
 
@@ -158,6 +159,42 @@ func water(y: float, size: float, color: Color, glow := 0.0) -> void:
 	if color.a < 1.0: mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if glow > 0.0: mat.emission_enabled = true; mat.emission = color; mat.emission_energy_multiplier = glow
 	m.material_override = mat; m.position.y = y; root.add_child(m)
+
+## Ribbon of cooling slag laid on the terrain along points (x,z). No collision. A single point makes a round pool.
+func molten(points: Array, width: float, lift := 0.15) -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); const ACROSS := 8
+	var rows := []
+	if points.size() == 1:
+		var o: Vector2 = points[0]
+		for r in 7:
+			var row := []
+			for i in 33:
+				var q := o + Vector2.from_angle(TAU * i / 32.0) * width * 0.5 * r / 6.0
+				row.append([on_ground(q.x, q.y, lift), q - o, 1.0 - smoothstep(0.55, 1.0, r / 6.0)])
+			rows.append(row)
+	else:
+		var line := PackedVector2Array(); var n := points.size()
+		for i in n - 1:
+			var steps := maxi(2, int(points[i].distance_to(points[i + 1]) / 1.5))
+			for j in steps: line.append((points[i] as Vector2).cubic_interpolate(points[i + 1], points[maxi(i - 1, 0)], points[mini(i + 2, n - 1)], float(j) / steps))
+		line.append(points[n - 1])
+		var along := 0.0
+		for i in line.size():
+			if i > 0: along += line[i].distance_to(line[i - 1])
+			var side := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized().orthogonal()
+			var w := width * (1.0 + 0.1 * sin(along * 0.31) + 0.06 * sin(along * 0.83)); var row := []
+			for k in ACROSS + 1:
+				var u := (float(k) / ACROSS - 0.5) * w; var q := line[i] + side * u
+				row.append([on_ground(q.x, q.y, lift), Vector2(u, along), 1.0 - smoothstep(0.5, 1.0, absf(u) * 2.0 / w)])
+			rows.append(row)
+	for i in rows.size() - 1:
+		for k in rows[i].size() - 1:
+			for v: Array in [rows[i][k], rows[i + 1][k], rows[i][k + 1], rows[i][k + 1], rows[i + 1][k], rows[i + 1][k + 1]]:
+				st.set_color(Color(v[2], 0, 0)); st.set_uv(v[1]); st.set_normal(Vector3.UP); st.add_vertex(v[0])
+	if not _mats.has("molten"):
+		var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/world/molten.gdshader"); _mats["molten"] = sm
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = _mats["molten"]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_to_group("map_mesh"); root.add_child(mi)
 
 func light(pos: Vector3, color: Color, radius := 12.0, energy := 2.0) -> void:
 	var l := OmniLight3D.new(); l.position = pos; l.light_color = color; l.omni_range = radius; l.light_energy = energy

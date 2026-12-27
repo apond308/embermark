@@ -138,8 +138,8 @@ void fragment() {
 		glow = base * (0.14 + rim * 0.9) * power; }
 	else if (mt < 5.5) { base *= 0.68 + 0.6 * fine; ROUGHNESS = 0.8; glow = base * rim * 0.12; }
 	else { base *= 0.85 + 0.25 * n; ROUGHNESS = 0.34; SPECULAR = 0.5; }
-	ALBEDO = mix(base, vec3(1.0, 0.86, 0.74), flash * 0.35);
-	EMISSION = base * UV.x * power + glow + vec3(1.0, 0.45, 0.25) * flash * 0.12;
+	ALBEDO = mix(base, vec3(1.0, 0.86, 0.74), flash * 0.12);
+	EMISSION = base * UV.x * power + glow + vec3(1.0, 0.45, 0.25) * flash * 0.06;
 	//ALPHA
 }
 "

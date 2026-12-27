@@ -77,24 +77,10 @@ func build(k) -> void:
 	kit.set_meta("probe", [Vector3(0, 8, -4), Vector3(24, 9, -27)])
 
 func _slag() -> void:
-	for i in RIVER.size() - 1:
-		var a: Vector2 = RIVER[i]; var b: Vector2 = RIVER[i + 1]; var n := int(ceil(a.distance_to(b) / 2.2))
-		for j in n:
-			var p := a.lerp(b, float(j) / n); var q := a.lerp(b, (j + 1.0) / n)
-			if p.y < -103: continue
-			var pa := kit.on_ground(p.x, p.y, 0.16) as Vector3; var qa := kit.on_ground(q.x, q.y, 0.16) as Vector3
-			var hot := Color("c8300a").lerp(Color("f06010"), kit.rng.randf() * 0.7)
-			l.beam(pa, qa + (qa - pa) * 0.12, 7.2, 0.16, hot, {"mat": "glow", "collide": false})
-			var side := Vector3(-(b - a).y, 0, (b - a).x).normalized()
-			for m in 3: # cooling crust plates
-				if kit.rng.randf() < 0.12: continue
-				var o: Vector3 = side * ((m - 1) * 2.25 + l.rnd(-0.3, 0.3))
-				l.beam(pa + o + Vector3(0, 0.1, 0), qa + o + Vector3(0, 0.1, 0) - (qa - pa) * 0.1, l.rnd(1.5, 2.1), 0.14, l.vary(SOOT, 0.25), {"collide": false})
-	for p in [Vector2(-26, -84), Vector2(-14, -58), Vector2(-26, -20), Vector2(0, 24), Vector2(28, 8)]: kit.light(kit.on_ground(p.x, p.y, 2.5), HOT, 20, 3.0)
-	# end pool
-	kit.cyl(kit.on_ground(30, 2, 0.12), 7.0, 0.2, HOT, {"mat": "glow", "collide": false, "sides": 12})
-	for i in 14:
-		var a := i * 2.4; var r := 1.6 * sqrt(i + 0.5); kit.cyl(Vector3(30 + cos(a) * r, height(30, 2) + 0.28, 2 + sin(a) * r), l.rnd(0.7, 1.1), 0.12, l.vary(SOOT, 0.2), {"collide": false, "sides": 6, "yaw": a})
+	var course := RIVER.duplicate(); course[0] = Vector2(-32, -104)
+	kit.molten(course, 7.6, 0.28)
+	for p in [Vector2(-26, -84), Vector2(-14, -58), Vector2(-26, -20), Vector2(0, 24), Vector2(28, 8)]: kit.light(kit.on_ground(p.x, p.y, 2.5), HOT, 17, 1.8)
+	kit.molten([Vector2(30, 2)], 15.0, 0.34) # end pool
 
 func truss(a: Vector3, b: Vector3, w: float, h: float, c: Color, panels: int) -> void:
 	var side := (b - a).cross(Vector3.UP).normalized() * w / 2; var up := Vector3(0, h, 0)
