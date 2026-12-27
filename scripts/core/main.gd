@@ -353,6 +353,7 @@ func _print_stats() -> void:
 func _take_shot(s: Dictionary) -> void:
 	_busy_shot = true
 	s.done = true
+	if is_instance_valid(_probe): _probe.skip = 3
 	if DisplayServer.get_name() == "headless":
 		print("SHOT %s skipped (headless)" % s.name)
 	else:

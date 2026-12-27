@@ -388,7 +388,7 @@ func _arms(chest: Vector3, cb: Basis, hips: Vector3, hb: Basis, ph: float, move:
 	match st:
 		"rifle":
 			up = _x(Vector3(0.1, -0.085, -0.25), Vector3.ZERO); low = _x(Vector3(0.14, -0.24, -0.23), Vector3(-0.42, 0.42, 0)); run = _x(Vector3(0.14, -0.25, -0.2), Vector3(0.55, 0.95, 0.25))
-			fp = _x(Vector3(0.17, -0.21, -0.36), Vector3.ZERO).interpolate_with(_x(Vector3(0.0, -0.165, -0.3), Vector3.ZERO), _aim)
+			fp = _x(Vector3(0.2, -0.245, -0.47), Vector3(0.015, 0.03, 0)).interpolate_with(_x(Vector3(0.0, -0.185, -0.42), Vector3.ZERO), _aim)
 		"launcher":
 			up = _x(Vector3(0.23, -0.1, -0.2), Vector3.ZERO); low = _x(Vector3(0.24, -0.14, -0.18), Vector3(0.3, 0.05, 0)); run = _x(Vector3(0.24, -0.16, -0.16), Vector3(0.45, 0.12, 0))
 			fp = _x(Vector3(0.27, -0.4, -0.36), Vector3.ZERO).interpolate_with(_x(Vector3(0.2, -0.37, -0.34), Vector3.ZERO), _aim)
@@ -402,7 +402,7 @@ func _arms(chest: Vector3, cb: Basis, hips: Vector3, hb: Basis, ph: float, move:
 		"bow":
 			up = _x(Vector3(-0.08, 0.0, -0.5), Vector3(0, 0, -0.22)); low = _x(Vector3(-0.2, -0.4, -0.26), Vector3(-0.75, 0.25, -0.5)); run = _x(Vector3(-0.28, -0.4, -0.1), Vector3(-1.0, 0.2, -0.4)); fp = _x(Vector3(-0.08, -0.08, -0.5), Vector3(0, 0, -0.3))
 		"maul":
-			up = _x(Vector3(0.34, -0.42, -0.16), Vector3(1.1, -0.45, 0)); low = _x(Vector3(0.36, -0.42, -0.08), Vector3(1.75, -0.2, -0.3)); run = _x(Vector3(0.12, -0.38, -0.14), Vector3(0.6, 1.0, 0)); fp = _x(Vector3(0.22, -0.32, -0.35), Vector3(0.8, 0.3, 0))
+			up = _x(Vector3(0.34, -0.42, -0.16), Vector3(1.1, -0.45, 0)); low = _x(Vector3(0.36, -0.42, -0.08), Vector3(1.75, -0.2, -0.3)); run = _x(Vector3(0.12, -0.38, -0.14), Vector3(0.6, 1.0, 0)); fp = _x(Vector3(0.44, -0.42, -0.35), Vector3(0.95, 0.12, -0.25))
 		"chain":
 			up = _x(Vector3(0.32, -0.2, -0.24), Vector3(0.4, -0.2, 0)); low = _x(Vector3(0.36, -0.42, -0.02), Vector3(-0.9, -0.2, 0)); run = low; fp = _x(Vector3(0.28, -0.2, -0.4), Vector3(0.3, 0, 0))
 	for x: int in 1: # scale held offsets to the rig

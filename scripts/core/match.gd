@@ -63,6 +63,7 @@ var _slow_t := 0.0
 var _low_said: Array = [0, 0]
 var _nav_wait := 0.0
 var _map_info := {}
+var _names := {}                            # soldier names already given out
 
 func setup(config: Dictionary) -> void:
 	cfg = {"map": FALLBACK_MAP, "factions": ["concord", "syndicate"], "player_team": 0, "bots_per_team": 16, "tickets": 150,
@@ -300,6 +301,9 @@ const NAMES := {
 
 func _make_name(faction: String) -> String:
 	var parts: Array = NAMES[faction]
+	for i in 20:
+		var n := "%s %s" % [parts[0][_rng.randi() % parts[0].size()], parts[1][_rng.randi() % parts[1].size()]]
+		if not _names.has(n): _names[n] = true; return n
 	return "%s %s" % [parts[0][_rng.randi() % parts[0].size()], parts[1][_rng.randi() % parts[1].size()]]
 
 ## Deploy the player. `post` is a post node or its id. Returns false when the request cannot be honoured.

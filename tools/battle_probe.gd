@@ -19,6 +19,7 @@ var _watch := {}              # unit id -> {pos, since}
 var stuck_seen := {}          # unit id -> "class state (pos)"
 var draw_max := 0
 var hitches := 0
+var skip := 0                 # frames to ignore, set by main.gd when it stops to save a picture
 var boards := 0
 
 func setup(m: Node) -> void:
@@ -38,6 +39,7 @@ func _process(delta: float) -> void:
 	if match_node == null or not match_node.started: return
 	var real := delta / maxf(Engine.time_scale, 0.01)
 	_t += real
+	if skip > 0: skip -= 1; return
 	if _t > 2.0: slow_ms = maxf(slow_ms, real * 1000.0)
 	if real > 0.045: hitches += 1; print("  HITCH %.0f ms at t=%.1f" % [real * 1000.0, match_node.elapsed])
 	_slow_t += real

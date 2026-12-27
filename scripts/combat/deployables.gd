@@ -255,12 +255,11 @@ static func _c(hex: String, glow := 0.0) -> Color:
 static func _turret_base(fl: String) -> Fx.MeshB:
 	var m := Fx.MeshB.new()
 	match fl:
-		"amber": # rooted stem
-			for i in 5:
-				var a := TAU * i / 5.0; var d := Vector3(cos(a), 0, sin(a))
-				m.rod(d * 0.12 + Vector3.UP * 0.35, d * 0.34 + Vector3.UP * 0.12, 0.07, 0.05, _c("2f2b28"), 5); m.rod(d * 0.34 + Vector3.UP * 0.12, d * 0.5 + Vector3.DOWN * 0.08, 0.05, 0.02, _c("262321"), 5)
-			m.rod(Vector3.UP * 0.2, Vector3.UP * 0.95, 0.15, 0.09, _c("37322e"), 7); m.rod(Vector3.UP * 0.52, Vector3.UP * 0.6, 0.15, 0.13, _c("ffae35", 0.6), 7)
-			for i in 3: m.leaf(Vector3.UP * 0.7, Vector3(cos(i * 2.1) * 0.4, 0.95, sin(i * 2.1) * 0.4), 0.12, Vector3.UP, _c("8f9a9c"))
+		"amber": # charred splint tripod with an iron collar
+			for i in 3:
+				var a := TAU * i / 3.0 + 0.5; var d := Vector3(cos(a), 0, sin(a))
+				m.rod(Vector3.UP * 0.72, d * 0.5 + Vector3.UP * 0.02, 0.055, 0.04, _c("45474d"), 4); m.box(d * 0.27 + Vector3.UP * 0.36, Vector3(0.09, 0.26, 0.05), _c("5f636a"), Vector3(-0.6, PI / 2 - a, 0)); m.rod(d * 0.5 + Vector3.UP * 0.05, d * 0.53 + Vector3.DOWN * 0.08, 0.05, 0.01, _c("2b2d32"), 5)
+			m.rod(Vector3.UP * 0.62, Vector3.UP * 0.8, 0.13, 0.13, _c("2f3237"), 8); m.rod(Vector3.UP * 0.8, Vector3.UP * 0.96, 0.06, 0.06, _c("4a4d53"), 7)
 		"crystal": # broken ring of slabs, nothing touches the head
 			for i in 6:
 				var a := TAU * i / 6.0; var d := Vector3(cos(a), 0, sin(a)); m.gem(d * 0.42 + Vector3.DOWN * 0.1, d * 0.3 + Vector3.UP * (0.45 + 0.12 * (i % 3)), 0.1, _c("3c3854", 0.12), 4, 0.4)
@@ -281,11 +280,11 @@ static func _turret_base(fl: String) -> Fx.MeshB:
 static func _turret_head(fl: String) -> Fx.MeshB:
 	var m := Fx.MeshB.new()
 	match fl:
-		"amber": # gourd with a thorned spout
-			m.blob(Vector3(0, 0.05, 0.08), Vector3(0.24, 0.22, 0.3), _c("3a3633"), 8, 6); m.blob(Vector3(0, 0.05, -0.24), Vector3(0.15, 0.14, 0.17), _c("4a4a48"), 7, 5)
-			m.rod(Vector3(0, 0.05, -0.32), Vector3(0, 0.05, -0.66), 0.075, 0.05, _c("2f2b28"), 6); m.rod(Vector3(0, 0.05, -0.62), Vector3(0, 0.05, -0.68), 0.06, 0.03, _c("ffae35", 0.9), 6)
-			for i in 6: m.rod(Vector3(0, 0.05, 0.05), Vector3(cos(i * 1.05) * 0.34, 0.05 + sin(i * 1.05) * 0.32, 0.16), 0.03, 0.0, _c("c08a48", 0.3), 4)
-			m.leaf(Vector3(0, 0.22, 0.1), Vector3(0.1, 0.42, 0.5), 0.13, Vector3.UP, _c("8f9a9c"))
+		"amber": # laminated housing, one long barrel, drum below, narrow lit slot
+			m.box(Vector3(0, 0.07, 0.06), Vector3(0.27, 0.24, 0.46), _c("4b4e54"), Vector3.ZERO, 0.82); m.box(Vector3(0, 0.21, 0.04), Vector3(0.24, 0.05, 0.5), _c("666b72"), Vector3(0.06, 0, 0))
+			for x: float in [-0.145, 0.145]: m.box(Vector3(x, 0.07, 0.02), Vector3(0.035, 0.2, 0.34), _c("5d6168"), Vector3(0, 0, -x * 0.6))
+			m.rod(Vector3(0, 0.07, -0.16), Vector3(0, 0.07, -0.72), 0.04, 0.034, _c("2f3237"), 8); m.rod(Vector3(0, 0.07, -0.68), Vector3(0, 0.07, -0.78), 0.052, 0.052, _c("26282c"), 8); m.rod(Vector3(0, 0.07, -0.18), Vector3(0, 0.07, -0.3), 0.075, 0.06, _c("3a3d42"), 8)
+			m.rod(Vector3(-0.1, -0.11, 0.02), Vector3(0.1, -0.11, 0.02), 0.12, 0.12, _c("33363b"), 10); m.box(Vector3(0, 0.12, -0.175), Vector3(0.13, 0.025, 0.02), _c("ffb45a", 0.9))
 		"crystal":
 			m.gem(Vector3(0, 0.06, 0.34), Vector3(0, 0.06, -0.7), 0.15, _c("4a4468", 0.1), 5, 0.4)
 			for i in 3:
@@ -307,8 +306,8 @@ static func _mine(fl: String) -> Fx.MeshB:
 	var m := Fx.MeshB.new()
 	match fl:
 		"amber":
-			m.blob(Vector3(0, 0.05, 0), Vector3(0.22, 0.13, 0.22), _c("2f2b28"), 8, 5)
-			for i in 9: m.rod(Vector3(0, 0.05, 0), Vector3(cos(i * 0.7) * 0.32, 0.12 + 0.09 * (i % 2), sin(i * 0.7) * 0.32), 0.05, 0.0, _c("a86a2c", 0.3), 4)
+			m.blob(Vector3(0, 0.05, 0), Vector3(0.22, 0.13, 0.22), _c("303338"), 8, 5)
+			for i in 9: m.rod(Vector3(0, 0.05, 0), Vector3(cos(i * 0.7) * 0.32, 0.12 + 0.09 * (i % 2), sin(i * 0.7) * 0.32), 0.05, 0.0, _c("5b5f66"), 4)
 		"crystal":
 			for i in 5: m.gem(Vector3.ZERO, Vector3(cos(i * 1.26) * 0.26, 0.1 + 0.05 * (i % 2), sin(i * 1.26) * 0.26), 0.07, _c("4a4468", 0.1), 4, 0.6)
 		"brine":
@@ -322,9 +321,11 @@ static func _mine(fl: String) -> Fx.MeshB:
 static func _medkit(fl: String) -> Fx.MeshB:
 	var m := Fx.MeshB.new()
 	match fl:
-		"amber": # split gourd brimming with sap
-			m.blob(Vector3(0, 0.22, 0), Vector3(0.27, 0.24, 0.27), _c("3a3633"), 9, 6); m.blob(Vector3(0, 0.34, 0), Vector3(0.21, 0.16, 0.21), _c("ffc04d", 0.75), 9, 5); m.rod(Vector3(0, 0.45, 0), Vector3(0.06, 0.62, 0.03), 0.05, 0.03, _c("2f2b28"), 5)
-			for i in 4: m.leaf(Vector3.UP * 0.08, Vector3(cos(i * 1.57) * 0.46, 0.05, sin(i * 1.57) * 0.46), 0.13, Vector3.UP, _c("8f9a9c"))
+		"amber": # splint-sided field chest with a blanket roll and a small lamp
+			m.box(Vector3(0, 0.2, 0), Vector3(0.56, 0.36, 0.36), _c("4b4e54"))
+			for x: float in [-0.2, 0.0, 0.2]: m.box(Vector3(x, 0.2, 0), Vector3(0.05, 0.38, 0.38), _c("2f3237"))
+			m.rod(Vector3(-0.27, 0.44, 0.02), Vector3(0.27, 0.44, 0.02), 0.085, 0.085, _c("7b8082"), 9); m.box(Vector3(0, 0.25, -0.19), Vector3(0.16, 0.16, 0.02), _c("c9cdc8", 0.15)); m.box(Vector3(0, 0.275, -0.203), Vector3(0.11, 0.028, 0.01), _c("b8552b", 0.3)); m.box(Vector3(0, 0.225, -0.203), Vector3(0.11, 0.028, 0.01), _c("b8552b", 0.3))
+			m.box(Vector3(0.34, 0.12, 0.0), Vector3(0.07, 0.04, 0.07), _c("2b2d32")); m.rod(Vector3(0.34, 0.14, 0), Vector3(0.34, 0.24, 0), 0.028, 0.028, _c("ffb45a", 0.9), 7); m.box(Vector3(0.34, 0.26, 0.0), Vector3(0.07, 0.03, 0.07), _c("2b2d32"))
 		"brine": # diver's flask with a sponge collar
 			m.rod(Vector3(0, 0, 0), Vector3(0, 0.44, 0), 0.22, 0.2, _c("55706a"), 9); m.rod(Vector3(0, 0.16, 0), Vector3(0, 0.3, 0), 0.225, 0.22, _c("8fd4ce", 0.7), 9); m.rod(Vector3(0, 0.44, 0), Vector3(0, 0.56, 0), 0.12, 0.08, _c("2a302f"), 7)
 			for i in 7: m.blob(Vector3(cos(i * 0.9) * 0.2, 0.44, sin(i * 0.9) * 0.2), Vector3.ONE * 0.08, _c("7a4a3a"), 6, 4)
@@ -353,9 +354,9 @@ static func _wall(fl: String) -> Fx.MeshB:
 		var x := (i - 1) * 1.32; var yaw := -(i - 1) * 0.16; var z := absf(i - 1) * 0.1; var c := Vector3(x, 0.8, z); var r := Vector3(0, yaw, 0); var b := Basis.from_euler(r)
 		match fl:
 			"amber":
-				m.box(c, Vector3(1.32, 2.3, 0.2), _c("322e2b"), r, 0.93)
-				for k in 4: m.rod(c + b * Vector3(-0.5 + k * 0.33, -1.1, -0.12), c + b * Vector3(-0.42 + k * 0.29, 1.2, -0.12), 0.09, 0.05, _c("433e3a"), 5)
-				m.box(c + Vector3.UP * 0.45, Vector3(0.5, 0.4, 0.26), _c("ffb13d", 0.6), r)
+				m.box(c, Vector3(1.32, 2.3, 0.2), _c("3f4247"), r, 0.93)
+				for k in 4: m.rod(c + b * Vector3(-0.5 + k * 0.33, -1.1, -0.12), c + b * Vector3(-0.42 + k * 0.29, 1.2, -0.12), 0.09, 0.05, _c("565a61"), 5)
+				m.box(c + Vector3.UP * 0.45, Vector3(0.5, 0.07, 0.24), _c("ffb45a", 0.6), r)
 			"crystal":
 				for k in 4: m.gem(c + b * Vector3(-0.48 + k * 0.32, -1.15, 0), c + b * Vector3(-0.44 + k * 0.3, 1.0 + 0.3 * (k % 2), 0), 0.24, _c("46405f", 0.25), 5, 0.4)
 			"brine":

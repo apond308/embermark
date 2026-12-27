@@ -189,7 +189,7 @@ func con_grafter() -> void:
 	g.on(CHEST, GLOSS, 1.4); g.blob(_v(0.14, 0.43, 0.22), _v(0.022, 0.03, 0.022), AMB, 8, 5)
 	g.on(HIPS, CLOTH); g.drape([[0.1, 0.13, -0.14], [-0.12, 0.15, -0.17], [-0.34, 0.14, -0.19]], HIDE.lightened(0.08), HIDE.darkened(0.2), -0.15)
 	for s: int in [-1, 1]: g.on(_ua(s), BARK); g.box(_v(0.055 * s, 0.02, 0), _v(0.05, 0.11, 0.16), CHARL, _v(0, 0, 0.45 * s), Vector2(0.8, 0.9))
-	_mark(UAL, _v(-0.076, -0.12, 0), _v(0.012, 0.075, 0.075), Color("d8dcd6")); _mark(UAL, _v(-0.083, -0.12, 0), _v(0.006, 0.05, 0.018), RUSTMARK); _mark(UAL, _v(-0.083, -0.12, 0), _v(0.006, 0.018, 0.05), RUSTMARK)
+	_mark(UAL, _v(-0.076, -0.12, 0), _v(0.012, 0.075, 0.075), Color("d8dcd6")); _mark(UAL, _v(-0.083, -0.105, 0), _v(0.006, 0.014, 0.052), RUSTMARK); _mark(UAL, _v(-0.083, -0.135, 0), _v(0.006, 0.014, 0.052), RUSTMARK)
 
 func con_skyseed() -> void:
 	rig.merge({"sh": _v(0.19, 0.33, 0), "lean": 0.05}, true)
@@ -1083,7 +1083,7 @@ func _weapon(id: String, fac: String, b: int) -> Dictionary:
 				var a := k * 2.4
 				var d := _v(cos(a) * r, y, sin(a) * r)
 				g.tube([_v(0, 0, -1.12) + d * 0.2, _v(0, 0, -1.12) + d * 0.33, _v(0, 0, -1.12) + d * 0.4 + _v(0, 0, -0.07)], 0.06, 0.014, BK, 5, true)
-			g.on(b, GLOSS, 1.3); g.ring(_v(0, 0, -0.9), Vector3.BACK, 0.1, 0.03, AMB, 9, 4, true)
+			g.on(b, METAL); g.ring(_v(0, 0, -0.86), Vector3.BACK, 0.085, 0.026, STL.darkened(0.3), 10, 4); g.on(b, GLOSS, 1.0); g.ring(_v(0, 0, -0.92), Vector3.BACK, 0.085, 0.012, AMB, 10, 4)
 		"seedstorm":
 			w.merge({"style": "bow", "lg": Vector3.ZERO, "muzzle": _v(0, 0.02, -0.25)}, true)
 			g.on(b, BARK)
