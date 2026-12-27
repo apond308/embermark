@@ -1,0 +1,14 @@
+# Godot cache and exports
+.godot/
+export/
+builds/
+# Private no-focus copy of Godot used only for tests
+.godot_bg/
+# Test screenshots
+shots/*
+!shots/.gdignore
+# Leftovers
+*.tmp
+*.new
+*.log
+.DS_Store

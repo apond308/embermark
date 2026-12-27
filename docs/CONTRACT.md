@@ -1,0 +1,125 @@
+# Embermark: engineering contract
+Original large-scale battle game in Godot 4.8 (GDScript, Jolt, Forward+). Two AI armies fight over command posts; the player
+is one soldier among them. Everything (models, textures, sounds, music, UI) is generated from code. No downloaded assets.
+
+## Originality (hard rule)
+Embermark is its own universe. Do not imitate Star Wars or any other franchise: no lookalike characters, helmets, armour,
+vehicles, weapons, creatures, places, level layouts, logos, UI art, sound signatures, musical themes or names. No glowing
+swords, no telekinesis, no white-plated troopers, no walkers shaped like known ones. Design from the blurbs in data.gd.
+Faction looks (see Art direction, which wins over any older note): Concord = charred ironwood plate, oilcloth, frost. Syndicate = bulky riveted scarred-steel pressure-suits, soot, small rust-orange marks.
+Choir = floating smoke-dark faceted crystal, no faces, faint violet core. Tidebound = verdigrised diving rigs, round portholes, black rubber.
+
+## Art direction (CHANGED by the user during the build; mandatory for everyone, including integrator and playtester)
+Cold, bleak, grounded war. The first screenshots looked like a warm, cheerful tree game: that is a failure.
+- Palette: steel grey, slate blue, dirty snow, wet concrete, black rock. Low saturation. Overcast or night skies, haze, long sight lines.
+- Bright color only for weapon fire, explosions, fires, small lamps and team markers, so they stand out against the grey.
+- No lush foliage, round cartoon canopies, candy colors, golden light or cosy villages. Trees are dead, bare and black. Emberfall and
+  Slag Terraces may glow, but as small hot light in a cold, dark place.
+- Soldiers: military proportions (about 7.5 heads tall), layered hard plates, webbing, packs, scuffs. Never toy-like or chunky-cute.
+- Maps: ruins, bunkers, trenches, wrecks, smoke columns, huge landmarks and mountain or cliff silhouettes behind the playfield.
+- UI: dark gunmetal and off-white with one restrained ember accent. No parchment, wood or warm cream backgrounds.
+- map_kit.gd grades all solid colors, skies and fog centrally (grade()). Models, FX and UI are not graded: choose cold colors there.
+- The originality rule still applies in full: the mood is cold, the designs are Embermark's own.
+Integrator: check every screen, model and map against this list and fix mismatches. Playtester: check it again from fresh screenshots.
+
+## Already written: read first, do not rewrite
+scripts/core/data.gd (autoload Data), scripts/core/bus.gd (autoload Bus), scripts/world/map_kit.gd,
+scripts/maps/proving_ground.gd (example), tools/run.sh, tools/map_shot.sh, tools/check.sh.
+If one has a real bug, make the smallest fix and report it.
+
+## Rules
+- Edit only files you own. Need something elsewhere? Use this contract's API and mention the gap in your report.
+- No `class_name` (parallel agents share the import cache). Load by path. For another agent's file use runtime `load()`,
+  never `preload()`, and tolerate its absence during your own tests.
+- Units metres, Y up, forward is -Z at yaw 0: forward = Vector3(-sin(yaw), 0, -cos(yaw)). Yaw/pitch in radians.
+- Physics layers (bit values): world 1, units 2, vehicles 4, deployables 8.
+- Target 60 fps on an M4 with 40 soldiers: share meshes/materials, cap particles, no per-frame allocation storms or
+  per-frame get_nodes_in_group. Use typed GDScript where types are known. Always check is_instance_valid on stored nodes.
+- Test with a real run and look at your own screenshots with Read. Put test scenes in tools/test_<yourarea>.* and images in
+  shots/ with your area prefix. Always use tools/run.sh (hard timeout). Never leave Godot running. Never kill others' processes.
+- Never install software, use the network, or touch files outside ~/embermark.
+
+## Files and owners
+| Area | Files |
+|---|---|
+| core | scripts/core/{main,match,command_post,player_controller,input_setup}.gd |
+| unit | scripts/units/{unit,soldier_model}.gd |
+| combat | scripts/combat/{combat,projectile,abilities,deployables,fx}.gd |
+| ai | scripts/ai/{ai_director,bot_brain,nav}.gd |
+| vehicles | scripts/vehicles/{vehicle,vehicle_model}.gd |
+| maps | scripts/maps/<id>.gd |
+| ui | scripts/ui/*.gd, scripts/audio/*.gd |
+
+## Match node (core): scripts/core/match.gd extends Node3D
+Created by main.gd. `setup(cfg)` before add_child. cfg = {map:String, factions:[id,id], player_team:int(0/1, or -1 to spectate),
+bots_per_team:int=16, tickets:int=150, difficulty:float 0..1, heroes:bool, mode:"conquest"}.
+Fields: `cfg, kit, units:Array, vehicles:Array, posts:Array, tickets:Array[int,int], player (Unit or null), controller, combat, ai, nav, hud,
+elapsed:float, over:bool, stats:Dictionary` (unit instance id -> {name,team,kills,deaths,captures,score}).
+Methods:
+- `spawn_unit(class_id, team, pos, yaw, is_player=false) -> Unit` ; `faction_of(team)->String` ; `team_color(team)->Color`
+- `posts_of(team)->Array` ; `spawn_point(post)->Vector3` (safe random ground point) ; `enemies_near(pos, team, radius)->Array`
+- `request_player_spawn(class_id, post)` ; `player_switch_to_spectate()` ; `hero_available(team)->Array[String]`
+Children nodes: World (holder of the map), Units, Vehicles, Projectiles, Fx.
+Rules: a spawn after death costs 1 ticket. Holding more than half the posts drains 1 enemy ticket per 4 s. A side loses at 0 tickets,
+or after 15 s with no posts and no living units. Heroes unlock per team at score thresholds, one alive per team, 1 life each unlock.
+Vehicles respawn at pads 30 s after destruction; pad team -1 uses the owner of the nearest post. Units under kit.kill_y die; units
+outside kit.bounds get a 8 s warning then die. Skip vehicle pads whose class the MAPS entry disables.
+
+## Command post (core): Node3D
+Fields `id, post_name, team(-1/0/1), radius, progress(0..1), capturing_team, contested`. 10 s to neutralise, then 10 s to take, faster with more
+units (cap 4x), frozen when contested. Visual: an original tall "ember brazier" pylon whose flame/banner takes the team colour.
+
+## Unit (unit): scripts/units/unit.gd extends CharacterBody3D (layer 2, mask 1|4|8), origin at feet
+`setup(match, class_id, team, is_player)` before add_child.
+Fields: `match, class_id, def, faction, team, is_player, is_hero, unit_name, hp, max_hp, alive, yaw, pitch, crouching, sprinting, aiming, grounded,
+energy(0..100 stamina), weapons:[{id,def,mag,reserve,heat,next_time,reloading_until}], weapon_index, grenades, ability_ready_at, vehicle(null), seat,
+cmd:Dictionary, brain, model, spawned_at, last_attacker, last_hit_time, cloaked, buffs:Dictionary, squad`.
+cmd is the ONLY way players and bots control a unit (written each physics tick before the unit reads it):
+{move:Vector2 (x right, y forward, local to yaw), jump, crouch, sprint, fire, aim, reload, grenade, ability, use, weapon:int(-1 none)}.
+yaw/pitch are set directly by the controller. fire/jump/grenade/ability/use are held booleans; the unit does edge detection.
+Methods: `take_damage(amount, attacker, weapon_id, hit_pos:=Vector3.ZERO, headshot:=false)`, `heal(amount, healer)`, `add_ammo()`, `eye_pos()`,
+`aim_dir()->Vector3`, `muzzle_pos()->Vector3`, `current_weapon()->Dictionary`, `die(killer, weapon_id)`, `launch(vel:Vector3)`.
+Weapon firing timing/ammo/reload lives in unit.gd, which calls `match.combat.fire(...)`. `use` near a vehicle enters it; in one, exits.
+Dodge roll: crouch while sprinting. Health regenerates only via healing. mag 0 in a weapon def means unlimited ammo.
+
+## Soldier model (unit): scripts/units/soldier_model.gd extends Node3D
+`build(class_id, team_color)`; `animate(delta, unit)`; `play(name)` names fire, reload, throw, melee, hit, die, ability; `muzzle:Node3D`; `set_cloak(b)`; `set_first_person(b)`.
+All 20 classes and 8 heroes must be distinct in silhouette. Procedural limb animation. Few meshes per soldier, cached per class.
+
+## Combat (combat): scripts/combat/combat.gd extends Node, `setup(match)`
+- `fire(shooter, weapon_id, origin, dir, team, extra:={})` all kinds; applies spread and pellets. shooter may be a Unit or a Vehicle; extra.attacker = responsible Unit.
+- `throw_grenade(unit)` ; `use_ability(unit)` ; `explode(pos, radius, damage, attacker, team, weapon_id, vs_vehicle:=1.0, exclude:=null)`
+- `line_of_sight(from, to)->bool` ; pooled projectiles moved by raycast, no physics bodies. No friendly fire; explosions hurt their owner at 50%.
+Hits call `take_damage` on Units, Vehicles and deployables (same signature). fx.gd listens to Bus and draws tracers, impacts, explosions, muzzle flashes,
+ability effects, death effects. A deployable is a StaticBody3D on layer 8 with `team, hp, take_damage(...)`.
+
+## AI (ai)
+ai_director.gd extends Node, `setup(match)`: fills both teams to bots_per_team (respawn waves of ~6 s), balances classes, assigns goals (attack/defend posts, take
+vehicles, hero use), staggers brain thinking. bot_brain.gd: `setup(unit, director)`, `think(delta)`, `drive(delta)`; writes only unit.cmd/yaw/pitch, or vehicle.cmd when driving.
+nav.gd: `setup(match)`, bakes a NavigationMesh from kit.body at runtime (agent radius 0.5, max climb 0.5, slope 48), `path(from,to)->PackedVector3Array`, `is_ready()`, straight-line fallback.
+Bots must unstick themselves, use cover a little, aim imperfectly by difficulty, use abilities and grenades sensibly, and never see through walls.
+
+## Vehicle (vehicles): scripts/vehicles/vehicle.gd extends CharacterBody3D (layer 4, mask 1|4)
+`setup(match, vehicle_id, team, pos, yaw)`. Fields `vid, def, team, hp, max_hp, alive, seats:Array[Unit or null], yaw, pitch, roll, aim_yaw, aim_pitch, cmd, pad`.
+cmd {throttle:-1..1, steer:-1..1 (right +), lift:-1..1, fire, alt_fire, aim_yaw, aim_pitch, gunner_fire, gunner_yaw, gunner_pitch, boost}.
+Methods `take_damage` (as Unit), `can_enter(unit)`, `enter(unit)->bool`, `exit(unit)`, `seat_of(unit)->int`, `camera_anchor(seat)->Transform3D`, `repair(amount)`, `speed_now()->float`.
+Riders are hidden, non-colliding and follow the vehicle. Destroyed = explosion, riders die, wreck briefly, Bus.vehicle_destroyed. Empty vehicles can be taken by either team.
+Flyers: hover-capable, throttle forward, land to exit. Ramming hurts enemies.
+
+## Player controller (core)
+Third-person over-the-shoulder camera by default, V toggles first person, collision-aware boom, aim zoom, vehicle cameras, mouse capture. WASD, mouse, Space jump, C/Ctrl crouch,
+Shift sprint, LMB fire, RMB aim, R reload, G grenade, F ability, E use, 1/2 or wheel weapon, Tab scoreboard, M map, Esc pause. Gamepad also supported.
+Aim converges on what the camera centre ray hits.
+
+## UI and audio (ui)
+main.gd owns flow: title -> (instant action | campaign | settings | codex) -> loading -> match + hud -> results. Screens are Controls built in code:
+title.gd, instant.gd (map, factions, side, bots, difficulty), campaign.gd (planet-by-planet conquest over the 12 worlds, turn based, saved in user://campaign.json),
+codex.gd (3D viewer of every soldier, hero, vehicle), settings.gd (user://settings.cfg: volume, sensitivity, invert, fov, shadows), results.gd, hud.gd, spawn_screen.gd (overhead map, post pick, class pick with
+3D preview, deploy), pause.gd. Each screen emits `navigate(screen:String, payload:Dictionary)`; main.gd switches. hud has `setup(match)`.
+screen names: "title","instant","campaign","codex","settings","match"(payload=cfg),"results"(payload=result),"quit".
+sfx.gd extends Node (created by main as child "Sfx"): synthesises AudioStreamWAV at startup for every `sound` id in Data.WEAPONS plus explosions, impacts, steps, vehicles, UI, captures;
+listens to Bus; pooled 3D players. music.gd: generative original music, `play(mood)` with "menu","battle","tense","victory","defeat", one timbre family per faction.
+
+## Command-line flags (core, for tests): after `--`
+`--auto=<map>` starts a match straight away; `--f=concord,syndicate`; `--bots=12`; `--spectate`; `--shot=<name>:<sec>` (repeatable) saves shots/<name>.png at match time;
+`--quit=<sec>`; `--speed=<n>` time scale; `--screen=<name>` opens a menu screen; `--stats` prints every 5 s: fps, tickets, post owners, units alive, kills. `--class=<id>` auto-deploys the player.
