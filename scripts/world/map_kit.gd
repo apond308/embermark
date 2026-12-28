@@ -13,14 +13,15 @@ var kill_y := -30.0           # units below this die
 var env_opts := {}
 var ambience := "wind"        # wind|sea|cave|machine|night|station
 var rng := RandomNumberGenerator.new()
+var sat := GRADE_SAT          # colour strength of solid surfaces on this map, env option "sat"
 var _height: Callable
 var _chunks := {}
 var _mats := {}
 
 ## Global art direction: cold, worn, low saturation. Applied to every solid surface, sky, fog and light on every map.
-const GRADE_SAT := 0.55
-const GRADE_TINT := Color(0.96, 0.99, 1.03)
-const GRADE_DARKEN := 0.84
+const GRADE_SAT := 0.84   # each world owns its palette; only maps that ask for a low "sat" look washed out
+const GRADE_TINT := Color(1.0, 1.0, 1.0)
+const GRADE_DARKEN := 0.94
 static func grade(c: Color, sat := GRADE_SAT) -> Color:
 	var l := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
 	return Color(clampf(lerpf(l, c.r, sat) * GRADE_TINT.r * GRADE_DARKEN, 0, 1), clampf(lerpf(l, c.g, sat) * GRADE_TINT.g * GRADE_DARKEN, 0, 1),
@@ -32,12 +33,12 @@ func _init(r: Node3D, seed_ := 1) -> void:
 	body = StaticBody3D.new(); body.name = "WorldBody"; body.collision_layer = 1; body.collision_mask = 0
 	root.add_child(body)
 
-## opts: sky_top, sky_horizon, ground, fog_color, fog_density, sun_dir(Vector3 degrees), sun_color, sun_energy, ambient, ambient_energy, stars(bool), indoor(bool)
+## opts: sky_top, sky_horizon, ground, fog_color, fog_density, sun_dir(Vector3 degrees), sun_color, sun_energy, ambient, ambient_energy, stars(bool), indoor(bool),
+## sat (colour strength, default GRADE_SAT), rubble (0..1, default 1 on terrain maps), deck (true: built surfaces are steel deck plates, not cast blocks)
 func env(o: Dictionary) -> void:
-	o = o.duplicate()
+	o = o.duplicate(); sat = o.get("sat", GRADE_SAT)
 	for k in ["sky_top", "sky_horizon", "ground", "fog_color", "ambient"]:
-		if o.has(k): o[k] = grade(o[k])
-	if o.has("sun_color"): o["sun_color"] = (o["sun_color"] as Color).lerp(Color("d5e2f0"), 0.6)
+		if o.has(k): o[k] = grade(o[k], sat)
 	env_opts = o
 	var e := Environment.new()
 	var top: Color = o.get("sky_top", Color("4d5a68")); var hor: Color = o.get("sky_horizon", Color("98a5ae"))
@@ -53,7 +54,7 @@ func env(o: Dictionary) -> void:
 	e.fog_enabled = true; e.fog_light_color = o.get("fog_color", hor); e.fog_density = o.get("fog_density", 0.0025); e.fog_sky_affect = 0.25
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.ssao_enabled = true; e.ssao_radius = 1.6; e.ssao_intensity = 2.6
-	e.adjustment_enabled = true; e.adjustment_contrast = 1.12; e.adjustment_saturation = 0.92
+	e.adjustment_enabled = true; e.adjustment_contrast = 1.12; e.adjustment_saturation = o.get("vivid", 1.0)
 	e.glow_enabled = true; e.glow_intensity = 0.5; e.glow_hdr_threshold = 1.1
 	var we := WorldEnvironment.new(); we.environment = e; root.add_child(we)
 	var sun := DirectionalLight3D.new(); sun.name = "Sun"
@@ -79,7 +80,7 @@ func terrain(size: float, cells: int, height_fn: Callable, color_fn: Callable) -
 			var x0 := maxi(ix - 1, 0); var x1 := mini(ix + 1, cells); var z0 := maxi(iz - 1, 0); var z1 := mini(iz + 1, cells)
 			var n := Vector3((hs[iz * w + x0] - hs[iz * w + x1]) / ((x1 - x0) * s), 1.0, (hs[z0 * w + ix] - hs[z1 * w + ix]) / ((z1 - z0) * s)).normalized()
 			ns[iz * w + ix] = n
-			cs[iz * w + ix] = grade(color_fn.call(-size / 2 + ix * s, -size / 2 + iz * s, hs[iz * w + ix], 1.0 - n.y))
+			cs[iz * w + ix] = grade(color_fn.call(-size / 2 + ix * s, -size / 2 + iz * s, hs[iz * w + ix], 1.0 - n.y), sat)
 	var faces := PackedVector3Array()
 	for iz in cells:
 		for ix in cells:
@@ -98,26 +99,29 @@ func height(x: float, z: float) -> float:
 func on_ground(x: float, z: float, lift := 0.0) -> Vector3:
 	return Vector3(x, height(x, z) + lift, z)
 
-## Box by CENTRE. opts: yaw(rad), pitch, roll, collide(true), mat("solid"|"glow"|"glass"), top(Color), taper(0..1 top scale)
+## Box by CENTRE. opts: yaw(rad), pitch, roll, collide(true), mat("solid"|"glow"|"glass"), top(Color), taper(0..1 top scale), plain(no panel seams)
 func box(center: Vector3, size: Vector3, color: Color, o := {}) -> void:
 	var h := size / 2; var t: float = o.get("taper", 1.0)
 	var p := [Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, -h.y, h.z), Vector3(-h.x, -h.y, h.z),
 		Vector3(-h.x * t, h.y, -h.z * t), Vector3(h.x * t, h.y, -h.z * t), Vector3(h.x * t, h.y, h.z * t), Vector3(-h.x * t, h.y, h.z * t)]
 	if o.get("mat", "solid") == "solid" and maxf(size.y, maxf(size.x, size.z)) > 2.2 and minf(size.x, size.z) > 0.25:
-		color.a = 0.5; o = o.duplicate(); o["top"] = Color(o.get("top", color), 0.5)     # alpha tells the surface shader this is built, see surface.gdshader
+		var tag := 0.25 if o.get("plain", false) else 0.5
+		color.a = tag; o = o.duplicate(); o["top"] = Color(o.get("top", color), tag)     # alpha tells the surface shader this is built, see surface.gdshader
+	elif o.get("mat", "solid") == "solid": color.a = 0.25; o = o.duplicate(); o["top"] = Color(o.get("top", color), 0.25)
 	_convex(p, [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], center, color, o, 1, size if t == 1.0 else Vector3.ZERO)
 
 ## Walkable ramp. base = centre of the footprint at ground level; rises toward local -Z from 0 to size.y.
 func ramp(base: Vector3, size: Vector3, color: Color, yaw := 0.0, o := {}) -> void:
 	var x := size.x / 2; var z := size.z / 2
 	var p := [Vector3(-x, 0, -z), Vector3(x, 0, -z), Vector3(x, 0, z), Vector3(-x, 0, z), Vector3(-x, size.y, -z), Vector3(x, size.y, -z)]
-	var oo: Dictionary = o.duplicate(); oo["yaw"] = yaw
+	var oo: Dictionary = o.duplicate(); oo["yaw"] = yaw; color.a = 0.5; oo["top"] = Color(o.get("top", color), 0.5)
 	_convex(p, [[0, 1, 2, 3], [4, 5, 2, 3], [0, 1, 5, 4], [1, 2, 5], [3, 0, 4]], base, color, oo, 1, Vector3.ZERO)
 
 ## Prism/cylinder/cone by CENTRE. opts as box plus sides(8), top_radius(=radius)
 func cyl(center: Vector3, radius: float, h: float, color: Color, o := {}) -> void:
 	var n: int = o.get("sides", 12); n = maxi(n, 12) if n >= 7 else n
 	var tr: float = maxf(o.get("top_radius", radius), 0.01)
+	if o.get("mat", "solid") == "solid": color.a = 0.25; o = o.duplicate(); o["top"] = Color(o.get("top", color), 0.25)
 	var p := []; var bot := []; var top := []; var f := []
 	for i in n:
 		var a := TAU * i / n; p.append(Vector3(cos(a) * radius, -h / 2, sin(a) * radius)); bot.append(i)
@@ -200,6 +204,26 @@ func light(pos: Vector3, color: Color, radius := 12.0, energy := 2.0) -> void:
 	var l := OmniLight3D.new(); l.position = pos; l.light_color = color; l.omni_range = radius; l.light_energy = energy
 	l.distance_fade_enabled = true; l.distance_fade_begin = 60.0; l.distance_fade_length = 20.0; root.add_child(l)
 
+## Small ground fire: soft licking flames, a few sparks and a light. s = rough width in metres.
+static var _fire_mat: StandardMaterial3D
+func fire(pos: Vector3, s := 1.0, lit := true) -> void:
+	if _fire_mat == null:
+		var g := Gradient.new(); g.set_color(0, Color.WHITE); g.set_color(1, Color(1, 1, 1, 0)); g.add_point(0.45, Color(1, 1, 1, 0.45))
+		var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.62); t.fill_to = Vector2(0.98, 0.62); t.width = 64; t.height = 64
+		_fire_mat = StandardMaterial3D.new(); _fire_mat.albedo_texture = t; _fire_mat.vertex_color_use_as_albedo = true; _fire_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_fire_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _fire_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _fire_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	for layer in 2:                                        # 0 flames, 1 sparks
+		var p := GPUParticles3D.new(); p.position = pos; p.amount = 26 if layer == 0 else 9; p.lifetime = 0.95 if layer == 0 else 1.9; p.preprocess = 2.0; p.randomness = 0.5
+		var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius = 0.42 * s
+		m.direction = Vector3(0.18, 1, 0.06); m.spread = 9.0 if layer == 0 else 26.0; m.gravity = Vector3(0.5, 1.4, 0.2) * s
+		m.initial_velocity_min = 0.9 * s; m.initial_velocity_max = (2.0 if layer == 0 else 3.4) * s; m.scale_min = 0.6; m.scale_max = 1.25
+		var c := Curve.new(); c.add_point(Vector2(0, 0.45)); c.add_point(Vector2(0.25, 1.0)); c.add_point(Vector2(1, 0.12)); var ct := CurveTexture.new(); ct.curve = c; m.scale_curve = ct
+		var r := Gradient.new(); r.set_color(0, Color(1.0, 0.62, 0.26, 0.0)); r.set_color(1, Color(0.22, 0.03, 0.01, 0.0)); r.add_point(0.1, Color(1.0, 0.6, 0.24, 0.85)); r.add_point(0.45, Color(0.95, 0.3, 0.07, 0.6))
+		var rt := GradientTexture1D.new(); rt.gradient = r; m.color_ramp = rt; p.process_material = m
+		var q := QuadMesh.new(); q.size = Vector2(0.5, 1.05) * s if layer == 0 else Vector2(0.045, 0.045); q.material = _fire_mat; p.draw_pass_1 = q
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 7, 6)); root.add_child(p)
+	if lit: light(pos + Vector3.UP * 1.3 * s, Color("ff7a33"), 12.0 * s, 2.2)
+
 ## Rising smoke column (no collision). size ~ width in metres, height ~ rise in metres.
 func smoke(pos: Vector3, size := 5.0, rise := 30.0, color := Color(0.09, 0.095, 0.1, 0.5)) -> void:
 	var g := GPUParticles3D.new(); g.position = pos; g.amount = 26; g.lifetime = 11.0; g.preprocess = 11.0
@@ -226,9 +250,50 @@ func vehicle_pad(cls: String, pos: Vector3, yaw := 0.0, team := -1) -> void:
 func turret(pos: Vector3, yaw := 0.0, team := -1) -> void:
 	turrets.append({"pos": pos, "yaw": yaw, "team": team})
 
+## Broken stone, splinters and scrap strewn over open ground so nothing underfoot is bare. No collision, one draw call.
+func _rubble() -> void:
+	var amount: float = env_opts.get("rubble", 1.0 if _height.is_valid() else 0.0)
+	if amount <= 0.0: return
+	var r := RandomNumberGenerator.new(); r.seed = 77
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var p := []
+	for i in 8: p.append(Vector3(0.5 if i & 1 else -0.5, 0.5 if i & 2 else -0.5, 0.5 if i & 4 else -0.5) * Vector3(r.randf_range(0.5, 1.1), r.randf_range(0.6, 1.0), r.randf_range(0.5, 1.1)))
+	for f: Array in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
+		var mid: Vector3 = (p[f[0]] + p[f[1]] + p[f[2]] + p[f[3]]) * 0.25
+		for tri: Array in [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]:
+			var n: Vector3 = (p[tri[1]] - p[tri[0]]).cross(p[tri[2]] - p[tri[0]]).normalized()
+			if n.dot(mid) > 0.0: tri = [tri[0], tri[2], tri[1]]          # front faces wind clockwise seen from outside
+			else: n = -n
+			for v: int in tri: st.set_color(Color.WHITE); st.set_normal(n); st.add_vertex(p[v])
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = st.commit(); mm.instance_count = int(clampf(bounds.size.x * bounds.size.z * 0.12, 800.0, 5000.0) * amount)
+	var heap := Vector2.ZERO
+	for i in mm.instance_count:
+		if i % 16 == 0:
+			heap = Vector2(r.randf_range(bounds.position.x + 6, bounds.end.x - 6), r.randf_range(bounds.position.z + 6, bounds.end.z - 6))
+			if i % 32 == 0 and not posts.is_empty():                 # every other heap lies around a post, where the fighting is
+				var c: Vector3 = posts[r.randi() % posts.size()].pos; heap = Vector2(c.x, c.z) + Vector2.from_angle(r.randf() * TAU) * r.randf_range(3.0, 24.0)
+		var at := heap + Vector2.from_angle(r.randf() * TAU) * absf(r.randfn(0.0, 3.2))
+		var s := 0.07 + 0.3 * pow(r.randf(), 3.0)
+		var size := Vector3(s, s * 0.7, s * r.randf_range(0.8, 1.5))
+		var tone := Color("3d444b").lerp(Color("7c858c"), r.randf())
+		if i % 5 == 0: size = Vector3(0.05, 0.035, r.randf_range(0.4, 1.3)); tone = Color("2b2c2f")        # splinters and bent rod
+		elif i % 11 == 0: size = Vector3(r.randf_range(0.25, 0.6), 0.03, r.randf_range(0.2, 0.5)); tone = Color("4a4440")      # torn plate
+		var b := Basis.from_euler(Vector3(r.randfn(0.0, 0.22), r.randf() * TAU, r.randfn(0.0, 0.22))) * Basis.from_scale(size)
+		mm.set_instance_transform(i, Transform3D(b, on_ground(at.x, at.y, size.y * 0.25)))
+		mm.set_instance_color(i, Color(grade(tone, sat), 0.25))
+	var mi := MultiMeshInstance3D.new(); mi.name = "Rubble"; mi.multimesh = mm; mi.material_override = material("solid")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
+
+## Film grain and a dark rim, drawn over the world and under the HUD.
+func _film() -> void:
+	var layer := CanvasLayer.new(); layer.name = "Film"; layer.layer = 1; root.add_child(layer)
+	var r := ColorRect.new(); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var m := ShaderMaterial.new(); m.shader = load("res://scripts/world/grain.gdshader"); r.material = m; layer.add_child(r)
+
 ## Called by the loader after build().
 func finish() -> void:
 	_backdrop()
+	_rubble()
+	_film()
 	for key in _chunks:
 		var c: Dictionary = _chunks[key]
 		var arr := []; arr.resize(Mesh.ARRAY_MAX)
@@ -244,6 +309,7 @@ func material(kind: String) -> Material:
 	if kind == "solid":
 		var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/world/surface.gdshader")
 		for k in ["grit", "cracks", "bump"]: sm.set_shader_parameter(k, _noise(k))
+		sm.set_shader_parameter("deck", 1.0 if env_opts.get("deck", false) else 0.0)
 		_mats[kind] = sm
 		return sm
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.9
@@ -299,7 +365,7 @@ func _chunk(mat: String, x: float, z: float) -> Dictionary:
 	return _chunks[key]
 
 func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, mat: String, na := Vector3.ZERO, nb := Vector3.ZERO, nc := Vector3.ZERO) -> void:
-	if mat == "solid": col = grade(col)
+	if mat == "solid": col = grade(col, sat)
 	var ch := _chunk(mat, (a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0)
 	ch.v.append(a); ch.v.append(b); ch.v.append(c)
 	ch.n.append(n if na == Vector3.ZERO else na); ch.n.append(n if nb == Vector3.ZERO else nb); ch.n.append(n if nc == Vector3.ZERO else nc)
@@ -318,7 +384,7 @@ func _backdrop() -> void:
 			var x := cos(a) * r; var z := sin(a) * r
 			var h := -14.0 + (0.35 + 0.65 * (fn.get_noise_2d(x, z) * 0.5 + 0.5)) * sin(minf(t * 1.25, 1.0) * PI * 0.5) * bounds.size.x * 0.52
 			var snow := smoothstep(0.24, 0.36, h / bounds.size.x + fn.get_noise_2d(x * 3.0, z * 3.0) * 0.06)
-			st.set_color(Color("3b444d").lerp(Color("a9b6c0"), snow)); st.add_vertex(Vector3(x, h, z))
+			st.set_color((env_opts.get("hills", Color("3b444d")) as Color).lerp(env_opts.get("hill_tops", Color("a9b6c0")), snow)); st.add_vertex(Vector3(x, h, z))
 	for j in rows:
 		for i in seg:
 			var a := j * (seg + 1) + i; var b := a + 1; var c := a + seg + 1; var d := c + 1

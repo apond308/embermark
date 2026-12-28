@@ -190,7 +190,7 @@ static func plate(ci: CanvasItem, r: Rect2, bg := Color(TABLE, 0.72), edge := Co
 	var p := cut_rect(r, cut); ci.draw_colored_polygon(p, bg); outline(ci, p, edge, 1.0)
 	ci.draw_line(Vector2(r.position.x + cut, r.end.y - 1), Vector2(r.end.x - cut, r.end.y - 1), edge, 2.0)
 
-## Faction marks: seed pod, bolted plate, split facet, porthole.
+## Faction marks.
 static func emblem(ci: CanvasItem, faction: String, c: Vector2, r: float, col: Color, hole := TABLE) -> void:
 	match faction:
 		"concord":
@@ -208,13 +208,40 @@ static func emblem(ci: CanvasItem, faction: String, c: Vector2, r: float, col: C
 		"choir":
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.08, -1.05) * r, c + Vector2(-0.08, 0.95) * r, c + Vector2(-0.72, 0.1) * r]), col)
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0.1, -0.7) * r, c + Vector2(0.72, -0.05) * r, c + Vector2(0.1, 1.05) * r]), col.lightened(0.25))
-		"tidebound":
-			ci.draw_circle(c, r * 0.95, col); ci.draw_circle(c, r * 0.66, hole)
-			for k in 2:
-				var w := PackedVector2Array()
-				for i in 9: var t := i / 8.0; w.append(c + Vector2(-0.52 + 1.04 * t, 0.14 + k * 0.28 - 0.1 + sin(t * TAU) * 0.12) * r)
-				ci.draw_polyline(w, col, maxf(1.2, r * 0.13), true)
-			for i in 6: var a := TAU * i / 6; ci.draw_circle(c + Vector2(cos(a), sin(a)) * r * 0.81, r * 0.07, hole)
+		"tidebound": # a sun with nine rays
+			ci.draw_circle(c, r * 0.5, col); ci.draw_circle(c, r * 0.26, hole)
+			for i in 9: var a := TAU * i / 9 - PI / 2; ci.draw_line(c + Vector2.from_angle(a) * r * 0.62, c + Vector2.from_angle(a) * r, col, maxf(1.2, r * 0.15), true)
+		"mycel": # cap and stem
+			var p := PackedVector2Array()
+			for i in 13: var a := PI + PI * i / 12; p.append(c + Vector2(cos(a), sin(a) * 0.95 + 0.1) * r)
+			ci.draw_colored_polygon(p, col); ci.draw_line(c + Vector2(0, 0.1) * r, c + Vector2(0, 0.95) * r, col, r * 0.42)
+			for q: Vector2 in [Vector2(-0.45, -0.25), Vector2(0.05, -0.5), Vector2(0.5, -0.2)]: ci.draw_circle(c + q * r, r * 0.13, hole)
+		"kiln": # flame in a pot
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.8, 0.05) * r, c + Vector2(0.8, 0.05) * r, c + Vector2(0.5, 0.95) * r, c + Vector2(-0.5, 0.95) * r]), col)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0.05, -1.0) * r, c + Vector2(0.42, -0.35) * r, c + Vector2(0.25, -0.08) * r, c + Vector2(-0.3, -0.08) * r, c + Vector2(-0.4, -0.4) * r]), col.lightened(0.2)); ci.draw_line(c + Vector2(-0.35, 0.45) * r, c + Vector2(0.35, 0.45) * r, hole, r * 0.16)
+		"aumer": # kite with a tail
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0.15, -1.0) * r, c + Vector2(0.75, -0.35) * r, c + Vector2(0.0, 0.5) * r, c + Vector2(-0.5, -0.4) * r]), col); ci.draw_line(c + Vector2(0.15, -0.95) * r, c + Vector2(0, 0.45) * r, hole, maxf(1.0, r * 0.1), true); ci.draw_line(c + Vector2(-0.45, -0.4) * r, c + Vector2(0.7, -0.35) * r, hole, maxf(1.0, r * 0.1), true)
+			ci.draw_polyline(PackedVector2Array([c + Vector2(0, 0.5) * r, c + Vector2(-0.25, 0.68) * r, c + Vector2(0.0, 0.82) * r, c + Vector2(-0.3, 1.0) * r]), col, maxf(1.2, r * 0.12), true)
+		"tarrow": # horns
+			for s: float in [-1.0, 1.0]: ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0.1 * s, 0.35) * r, c + Vector2(0.62 * s, 0.1) * r, c + Vector2(0.7 * s, -0.95) * r, c + Vector2(1.0 * s, -0.1) * r, c + Vector2(0.72 * s, 0.5) * r, c + Vector2(0.1 * s, 0.75) * r]), col)
+			ci.draw_circle(c + Vector2(0, 0.55) * r, r * 0.34, col)
+		"nhar": # an ear and its echoes
+			ci.draw_circle(c + Vector2(-0.6, 0.55) * r, r * 0.26, col)
+			for i in 3: ci.draw_arc(c + Vector2(-0.6, 0.55) * r, r * (0.6 + 0.42 * i), -PI / 2, 0.0, 16, col, maxf(1.4, r * 0.17), true)
+		"curate": # an open book
+			for s: float in [-1.0, 1.0]:
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0.06 * s, -0.45) * r, c + Vector2(0.95 * s, -0.7) * r, c + Vector2(0.95 * s, 0.5) * r, c + Vector2(0.06 * s, 0.8) * r]), col)
+				for y: float in [-0.25, 0.08]: ci.draw_line(c + Vector2(0.25 * s, y) * r, c + Vector2(0.78 * s, y - 0.15) * r, hole, maxf(1.0, r * 0.1), true)
+		"thulen": # an ice crystal
+			for i in 3: var d := Vector2.from_angle(PI * i / 3 + PI / 2); ci.draw_line(c - d * r, c + d * r, col, maxf(1.4, r * 0.18), true)
+			for i in 6:
+				var d := Vector2.from_angle(TAU * i / 6 + PI / 2)
+				for s: float in [-1.0, 1.0]: ci.draw_line(c + d * r * 0.55, c + d * r * 0.55 + d.rotated(s * 0.8) * r * 0.36, col, maxf(1.2, r * 0.13), true)
+		"vask": # a slit eye
+			var p := PackedVector2Array()
+			for i in 13: var t := i / 12.0; p.append(c + Vector2(-1.0 + 2.0 * t, -sin(t * PI) * 0.68) * r)
+			for i in range(1, 12): var t := i / 12.0; p.append(c + Vector2(1.0 - 2.0 * t, sin(t * PI) * 0.68) * r)
+			ci.draw_colored_polygon(p, col); ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -0.62) * r, c + Vector2(0.2, 0) * r, c + Vector2(0, 0.62) * r, c + Vector2(-0.2, 0) * r]), hole)
 		_:
 			outline(ci, ngon(c, r * 0.8, 6), col, maxf(1.2, r * 0.18))
 

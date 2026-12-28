@@ -5,7 +5,10 @@ extends Node3D
 signal ready_to_start
 
 const FALLBACK_MAP := "proving_ground"
-const DRAIN_INTERVAL := 4.0
+const DRAIN_INTERVAL := 4.0           # seconds per enemy ticket while holding most of the posts
+const DRAIN_BEHIND := 2.0             # the same for a side that trails by DRAIN_GAP of the starting tickets: a counter-attack pays off
+const DRAIN_AHEAD := 6.0              # and for a side that leads by as much
+const DRAIN_GAP := 0.08
 const WIPE_TIME := 15.0
 const VEHICLE_RESPAWN := 30.0
 const VEHICLE_ABANDON := 60.0
@@ -23,6 +26,7 @@ var units: Array = []
 var vehicles: Array = []
 var posts: Array = []
 var tickets: Array = [150, 150]
+var start_tickets := [150, 150]        # what each side began with
 var player = null
 var controller: Node
 var combat: Node
@@ -69,7 +73,8 @@ func setup(config: Dictionary) -> void:
 	cfg = {"map": FALLBACK_MAP, "factions": ["concord", "syndicate"], "player_team": 0, "bots_per_team": 16, "tickets": 150,
 		"difficulty": 0.5, "heroes": true, "mode": "conquest"}
 	cfg.merge(config, true)
-	tickets = [int(cfg.tickets), int(cfg.tickets)]
+	var uneven: Array = cfg.get("tickets_by_team", [cfg.tickets, cfg.tickets])      # campaign battles may start unequal
+	tickets = [int(uneven[0]), int(uneven[1])]; start_tickets = tickets.duplicate()
 	name = "Match"
 
 func _ready() -> void:
@@ -186,6 +191,12 @@ func posts_of(team: int) -> Array:
 		if p.team == team: out.append(p)
 	return out
 
+## Posts where `team` can deploy: its own, except those under attack. When all are under attack, any of its own will do.
+func open_posts(team: int) -> Array:
+	var own := posts_of(team)
+	var out := own.filter(func(p): return not p.under_attack())
+	return own if out.is_empty() else out
+
 func post_by_id(id: String) -> Node3D:
 	for p in posts:
 		if p.id == id: return p
@@ -296,11 +307,11 @@ const NAMES := {
 	"concord": [["Bram", "Sorrel", "Oleander", "Fenn", "Hazel", "Quill", "Tamsin", "Alder", "Rue", "Corin", "Maple", "Yarrow"], ["Rootwell", "Barkley", "Underbough", "Pith", "Graftson", "Mossend", "Applegarth", "Sapwood", "Thistledown", "Windfall"]],
 	"syndicate": [["Gus", "Marta", "Dov", "Ilse", "Rook", "Petra", "Hob", "Greta", "Anselm", "Vik", "Tilda", "Osk"], ["Slagworth", "Coalbrook", "Ironside", "Ratchet", "Bolt", "Shaftoe", "Grindle", "Pickard", "Tonnage", "Weldon"]],
 	"choir": [["Third", "Low", "Bright", "Falling", "Suspended", "Minor", "Open", "Grave", "Rising", "Hollow", "Second", "Still"], ["Cadence", "Interval", "Overtone", "Refrain", "Tremor", "Fifth", "Ostinato", "Drone", "Resonance", "Rest"]],
-	"tidebound": [["Morwen", "Jory", "Nerys", "Cato", "Pell", "Isolde", "Tarn", "Wick", "Senna", "Dunstan", "Kerra", "Bly"], ["Fathom", "Ballast", "Coldwater", "Barnacle", "Undertow", "Sounding", "Brasskeel", "Saltmarsh", "Lowtide", "Anchorite"]],
+	"tidebound": [["Ixo", "Tamru", "Nerai", "Cato", "Vashti", "Oruun", "Zell", "Wick", "Senna", "Dhal", "Kerra", "Umi"], ["Farlight", "of the Third Sun", "Ashborn", "Longroad", "Starless", "Sevenmoons", "of the Red Sun", "Waykeeper", "Emberless", "of the Last Sun"]],
 }
 
 func _make_name(faction: String) -> String:
-	var parts: Array = NAMES[faction]
+	var parts: Array = NAMES[faction] if NAMES.has(faction) else Data.Races.RACES[faction].names
 	for i in 20:
 		var n := "%s %s" % [parts[0][_rng.randi() % parts[0].size()], parts[1][_rng.randi() % parts[1].size()]]
 		if not _names.has(n): _names[n] = true; return n
@@ -332,10 +343,9 @@ func _try_player_spawn() -> void:
 	var class_id: String = _pending_player["class"]
 	_pending_player = {}
 	var team := int(cfg.player_team)
-	if post.team != team:
-		var ours := posts_of(team)
-		if ours.is_empty(): return
-		post = ours[0]
+	var ours := open_posts(team)
+	if ours.is_empty(): return
+	if not ours.has(post): post = ours[0]
 	if Data.HEROES.has(class_id) and not hero_available(team).has(class_id):
 		class_id = Data.FACTIONS[faction_of(team)].classes[0]
 	var pos := spawn_point(post)
@@ -464,8 +474,10 @@ func _tick_drain(team: int, delta: float) -> void:
 		_bled[team] = true
 		Bus.announce.emit("The line is breaking: we are losing reinforcements", foe)
 	_drain[team] += delta
-	if _drain[team] >= DRAIN_INTERVAL:
-		_drain[team] -= DRAIN_INTERVAL
+	var gap := float(tickets[foe]) / maxf(1.0, float(start_tickets[foe])) - float(tickets[team]) / maxf(1.0, float(start_tickets[team]))
+	var every := DRAIN_BEHIND if gap >= DRAIN_GAP else (DRAIN_AHEAD if gap <= -DRAIN_GAP else DRAIN_INTERVAL)
+	if _drain[team] >= every:
+		_drain[team] = 0.0
 		_spend_ticket(foe)
 
 func _check_wipe(dt: float) -> void:

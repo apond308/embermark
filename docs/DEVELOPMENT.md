@@ -39,10 +39,15 @@ The scripts expect Godot in `/Applications`.
 |---|---|
 | `tools/smoke.sh [map ...]` | Short bot battle per map; fails on script errors, no captures or no kills |
 | `HEADLESS=1 tools/smoke.sh` | The same without a window; its fps figures do not measure rendering |
-| `tools/balance.sh` | Full bot matches with faction pairs played from both sides |
+| `ROUNDS=4 tools/balance.sh` | Full bot matches with faction pairs played from both sides: win rates by faction, side and map, lead changes, late captures, weapon kills. One round is 24 matches; judge a change on 96 or more |
+| `tools/run.sh 110 --headless res://tools/test_ai_nav.tscn` | Unreachable posts, and the walking distance from each base to every post (lopsided maps) |
+| `tools/run.sh 115 --headless --fixed-fps 60 res://tools/test_campaign.tscn -- --speed=8` | Plays a campaign turn from the table through the battle to the result, with its own save file |
+| `tools/run.sh 55 --headless --fixed-fps 60 res://tools/test_core.tscn` | Capture, ticket, spawn and hero rules |
 | `tools/map_shot.sh <map>` | Saves pictures of a world to `shots/` |
+| `tools/view_shot.sh <map ...>` | Six eye-level views of each world in one picture, `shots/view_<map>.png` |
 | `tools/run.sh 30 --headless --script res://tools/test_aim_assist.gd` | Aim assist checks |
 | `tools/run.sh 50 res://tools/test_pad.tscn -- --auto=proving_ground --class=con_warden --quit=22` | Battle with simulated controller input |
+| `tools/race_balance.sh` | 48 bot matches: how often each race wins |
 | `tools/check.sh <files>` | Parse check; reports false errors for scripts that use `Bus` |
 | `tools/run.sh <seconds> <args>` | Runs Godot with a hard time limit |
 

@@ -1,8 +1,8 @@
 extends RefCounted
 ## Tidal Foundry (Hesk): foundry piers on a drained seabed, the sea held back in standing walls. Lanes: pier deck, furnace hall row, reef of wrecks.
 const Lib := preload("res://scripts/maps/shared/lib_a.gd")
-const SAND := Color("7f8886"); const SILT := Color("4d5757"); const STEEL := Color("78848a"); const STEEL_D := Color("4b555b"); const VERD := Color("6f9488")
-const CONC := Color("8e9696"); const HOT := Color("ff7a2a"); const HULL := Color("6d5a50"); const WEED := Color("4f5f50"); const BONE := Color("c9cfcc")
+const SAND := Color("e6bd5c"); const SILT := Color("b98a3e"); const STEEL := Color("d8a83c"); const STEEL_D := Color("2f6f9c"); const VERD := Color("3fb0a4")
+const CONC := Color("d9c79a"); const HOT := Color("ff8a2a"); const HULL := Color("c9562f"); const WEED := Color("3f9a72"); const BONE := Color("fff0cc")
 const HX := 112.0; const HZ := 86.0; const DECK := 6.0
 var kit; var l
 var sites := [[-93.0, 0.0, 19.0, 26.0, 0.0], [93.0, 0.0, 19.0, 26.0, 0.0], [-20.0, -54.0, 15.0, 22.0, 0.6], [50.0, -52.0, 12.0, 18.0, 0.6], [16.0, 56.0, 11.0, 17.0, 1.6], [-50.0, 50.0, 11.0, 17.0, 0.4]]
@@ -20,23 +20,23 @@ func height(x: float, z: float) -> float:
 func color(x: float, z: float, y: float, slope: float) -> Color:
 	var n := sin(x * 0.19 + z * 0.12) * sin(z * 0.23 - x * 0.08)
 	var g := SAND.lerp(SILT, clampf(0.5 + n * 0.8 - y * 0.12, 0, 1))
-	if y < -0.12: g = g.lerp(Color("2c3537"), clampf(-y * 1.6, 0, 0.8))
-	return g.lerp(Color("5c6460"), clampf(slope * 4.0, 0, 0.8))
+	if y < -0.12: g = g.lerp(Color("2a7f8c"), clampf(-y * 1.6, 0, 0.8))
+	return g.lerp(Color("a87c40"), clampf(slope * 4.0, 0, 0.8))
 
 func build(k) -> void:
 	kit = k; l = Lib.new(k)
-	kit.env({"sky_top": Color("33424a"), "sky_horizon": Color("92a5a8"), "ground": Color("3e4b4e"), "fog_color": Color("788e92"), "fog_density": 0.0045,
-		"sun_dir": Vector3(-56, 28, 0), "sun_color": Color("dcebec"), "sun_energy": 1.2, "ambient": Color("86a0a4"), "ambient_energy": 0.6, "backdrop": false})
+	kit.env({"sky_top": Color("2f8fe0"), "sky_horizon": Color("c4ecf5"), "ground": Color("c9a04e"), "fog_color": Color("a8dcea"), "fog_density": 0.0020,
+		"sun_dir": Vector3(-52, 28, 0), "sun_color": Color("fff3cf"), "sun_energy": 1.75, "ambient": Color("9fd0e8"), "ambient_energy": 0.6, "backdrop": false})
 	kit.ambience = "sea"; kit.kill_y = -12.0
 	kit.terrain(252.0, 126, height, color)
 	kit.bounds = AABB(Vector3(-HX, -20, -HZ), Vector3(HX * 2, 110, HZ * 2))
 	kit.post("lock", "Lockgate", Vector3(-95, 0, 0), 0)
-	kit.post("dock", "Crane Dock", Vector3(95, 0, 0), 1)
+	kit.post("dock", "Crane Yard", Vector3(95, 0, 0), 1)
 	kit.post("crucible", "The Crucible", Vector3(0, DECK, 11), -1)
 	kit.post("hall", "Furnace Hall", Vector3(-20, 0.6, -54), -1)
 	kit.post("mould", "Mould Yard", Vector3(50, 0.6, -52), -1)
-	kit.post("keel", "Keelbreak", Vector3(16, 1.6, 56), -1)
-	kit.post("weed", "Weed Stacks", Vector3(-50, 0.4, 50), -1)
+	kit.post("keel", "Slip Pits", Vector3(16, 1.6, 56), -1)
+	kit.post("weed", "Clay Stacks", Vector3(-50, 0.4, 50), -1)
 	for s: float in [-1.0, 1.0]:
 		var tm := 0 if s < 0 else 1; var yaw := -PI / 2 if s < 0 else PI / 2
 		for v: Array in [["heavy", 92.0, 16.0], ["scout", 90.0, -15.0], ["scout", 98.0, -16.0]]: kit.vehicle_pad(v[0], kit.on_ground(v[1] * s, v[2] * s), yaw, tm)

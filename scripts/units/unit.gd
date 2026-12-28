@@ -82,6 +82,7 @@ var _step_vis := 0.0             # visual offset that hides step-up pops
 var _step_dist := 0.0
 var _swap_until := -1.0
 var _throw_until := -1.0
+var mods := {}                   # race trait, see races.gd
 var _melee := {}                 # pending melee hit {"at","weapon"}
 var _dead_for := 0.0
 var _sep := Vector3.ZERO
@@ -94,13 +95,13 @@ func setup(match_: Node, class_id_: String, team_: int, is_player_: bool) -> voi
 	self.match = match_; _m = match_; class_id = class_id_; team = team_; is_player = is_player_
 	def = Data.unit_def(class_id)
 	faction = def.faction; is_hero = def.hero
-	max_hp = float(def.hp); hp = max_hp
+	max_hp = float(def.hp); hp = max_hp; mods = Data.FACTIONS[faction].get("mods", {})
 	grenades = int(def.grenades); max_grenades = grenades
 	if unit_name == "": unit_name = def.name
 	weapons.clear()
 	for id: String in def.weapons:
 		var wd: Dictionary = Data.WEAPONS[id]
-		weapons.append({"id": id, "def": wd, "mag": int(wd.mag), "reserve": int(wd.reserve), "heat": 0.0, "next_time": 0.0, "reloading_until": 0.0})
+		weapons.append({"id": id, "def": wd, "mag": int(wd.mag), "reserve": int(wd.reserve * float(mods.get("reserve", 1.0))), "heat": 0.0, "next_time": 0.0, "reloading_until": 0.0})
 
 func _ready() -> void:
 	collision_layer = LAYER_UNIT; collision_mask = MASK
@@ -150,9 +151,9 @@ func is_reloading() -> bool:
 func reload_progress() -> float:
 	var w := current_weapon()
 	if w.is_empty() or float(w.reloading_until) <= 0.0: return 1.0
-	return clampf(1.0 - (float(w.reloading_until) - now()) / maxf(float(w.def.reload), 0.01), 0.0, 1.0)
+	return clampf(1.0 - (float(w.reloading_until) - now()) / maxf(float(w.def.reload) * float(mods.get("reload", 1.0)), 0.01), 0.0, 1.0)
 func ability_progress() -> float:
-	return clampf(1.0 - (ability_ready_at - now()) / maxf(float(def.cooldown), 0.01), 0.0, 1.0)
+	return clampf(1.0 - (ability_ready_at - now()) / maxf(float(def.cooldown) * float(mods.get("cooldown", 1.0)), 0.01), 0.0, 1.0)
 ## Multiplier on weapon spread from stance, movement and sustained fire.
 func spread_mult() -> float:
 	var w := current_weapon()
@@ -232,6 +233,7 @@ func _move(delta: float, t: float) -> void:
 	var busy: bool = bool(cmd.get("fire", false)) or t < _throw_until
 	rolling = t < _roll_until
 	aiming = bool(cmd.get("aim", false)) and not rolling and not stunned
+	if mods.has("regen") and hp < max_hp and t - last_hit_time > 5.0: hp = minf(max_hp, hp + float(mods.regen) * delta)
 	# sprint and stamina
 	var want_sprint: bool = bool(cmd.get("sprint", false)) and mv.y > 0.35 and not aiming and not busy and not stunned
 	if _exhausted and energy > 25.0: _exhausted = false
@@ -254,11 +256,11 @@ func _move(delta: float, t: float) -> void:
 		else: crouching = true
 	# target speed
 	var speed := float(def.speed) * buff_value("speed") * buff_value("slow")
-	if sprinting: speed *= SPRINT_MULT
+	if sprinting: speed *= SPRINT_MULT * float(mods.get("sprint", 1.0))
 	elif crouching: speed *= CROUCH_MULT
 	elif aiming: speed *= AIM_MULT
 	if mv.y < -0.1 and not sprinting: speed *= 0.82
-	if not w.is_empty() and w.id == "rotary_drill" and bool(cmd.get("fire", false)): speed *= 0.65
+	if not w.is_empty() and w.def.get("base", w.id) == "rotary_drill" and bool(cmd.get("fire", false)): speed *= 0.65
 	var hovering := has_buff("hover"); var dashing := has_buff("dash")
 	var accel := 60.0 if grounded else (22.0 if hovering else 11.0)
 	if t < _launch_until: accel = 3.0
@@ -274,7 +276,7 @@ func _move(delta: float, t: float) -> void:
 	if _pressed("jump") and _coyote > 0.0 and not rolling and not stunned and _vy <= 0.5:
 		if not crouching or _can_stand():
 			if crouching: _set_low(false, false)
-			_vy = JUMP_SPEED; grounded = false; _coyote = 0.0
+			_vy = JUMP_SPEED * float(mods.get("jump", 1.0)); grounded = false; _coyote = 0.0
 			energy = maxf(0.0, energy - 6.0); _regen_delay = maxf(_regen_delay, 0.3)
 			Bus.jumped.emit(self)
 			if model: model.play("jump")
@@ -474,7 +476,7 @@ func _emit_shot(w: Dictionary) -> void:
 func start_reload() -> void:
 	var w := current_weapon()
 	if w.is_empty() or w.reloading_until > 0.0 or int(w.def.mag) <= 0 or int(w.mag) >= int(w.def.mag) or int(w.reserve) <= 0: return
-	w.reloading_until = now() + float(w.def.reload)
+	w.reloading_until = now() + float(w.def.reload) * float(mods.get("reload", 1.0))
 	if model: model.play("reload")
 	Bus.reload_started.emit(self, w.id)
 
@@ -502,13 +504,13 @@ func _use_ability(t: float) -> void:
 	var r = c.use_ability(self)
 	if r is bool and not r: return         # combat refused: no cooldown
 	if model: model.play("ability")
-	if ability_ready_at == before: ability_ready_at = t + float(def.cooldown)
+	if ability_ready_at == before: ability_ready_at = t + float(def.cooldown) * float(mods.get("cooldown", 1.0))
 
 ## Refill from a crate: one spare magazine for each weapon and a grenade. Returns true if anything was gained.
 func add_ammo() -> bool:
 	var gained := false
 	for w: Dictionary in weapons:
-		var full := int(w.def.reserve)
+		var full := int(w.def.reserve * float(mods.get("reserve", 1.0)))
 		if int(w.def.mag) > 0 and int(w.reserve) < full:
 			w.reserve = mini(full, int(w.reserve) + maxi(int(w.def.mag), ceili(full * 0.2))); gained = true
 	if grenades < max_grenades: grenades += 1; gained = true
@@ -523,7 +525,7 @@ func heal(amount: float, healer = null) -> void:
 func take_damage(amount: float, attacker, weapon_id: String, hit_pos := Vector3.ZERO, headshot := false) -> void:
 	if not alive or amount <= 0.0: return
 	if attacker != null and not is_instance_valid(attacker): attacker = null
-	amount *= buff_value("resist")
+	amount *= buff_value("resist") * _trait_guard(attacker, weapon_id, headshot)
 	if has_buff("shield"):
 		var src := hit_pos
 		if attacker != null and attacker is Node3D: src = attacker.global_position
@@ -540,6 +542,17 @@ func take_damage(amount: float, attacker, weapon_id: String, hit_pos := Vector3.
 	if hp <= 0.0:
 		_death_push(attacker, hit_pos, headshot)
 		die(attacker, weapon_id)
+
+## Damage multiplier from the race traits of both sides.
+func _trait_guard(attacker, weapon_id: String, headshot: bool) -> float:
+	var k := 1.0; var wd: Dictionary = Data.WEAPONS.get(weapon_id, {})
+	if not wd.is_empty():
+		if float(wd.splash) > 0.0: k *= float(mods.get("blast", 1.0))
+		elif wd.kind != "melee": k *= float(mods.get("hide", 1.0))
+	if headshot: k *= float(mods.get("head", 1.0))
+	if crouching: k *= float(mods.get("crouch", 1.0))
+	if attacker != null and attacker != self and "mods" in attacker and attacker.hp < attacker.max_hp * 0.5: k *= float(attacker.mods.get("rage", 1.0))
+	return k
 
 func _death_push(attacker, hit_pos: Vector3, headshot: bool) -> void:
 	var src = null

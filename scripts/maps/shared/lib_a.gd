@@ -216,8 +216,7 @@ func smoke(pos: Vector3, h: float, r: float, c := Color("23262a")) -> void:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.visibility_aabb = AABB(Vector3(-h, -4, -h), Vector3(h * 2, h * 1.6, h * 2))
 	kit.root.add_child(p)
 func fire(pos: Vector3, s := 1.0) -> void:
-	for i in 4: kit.cyl(pos + Vector3(rnd(-0.5, 0.5), 0.45, rnd(-0.5, 0.5)) * s, 0.28 * s, rnd(0.8, 1.5) * s, Color("ff7a24") if i % 2 else Color("ffb84a"), {"mat": "glow", "collide": false, "sides": 5, "top_radius": 0.0})
-	kit.light(pos + Vector3(0, 1.6, 0), Color("ff8a3c"), 12.0 * s, 2.2)
+	kit.fire(pos + Vector3.UP * 0.15, s)
 ## Burnt-out hull: slab-sided carrier with peeled plates. Solid cover about 2.4 m high.
 func wreck(pos: Vector3, yaw: float, burning := false) -> void:
 	var c: Color = vary(CHAR.lightened(0.12)); var up := Vector3(0, 1, 0)

@@ -1,8 +1,8 @@
 extends RefCounted
 ## Slag Terraces (Corrod): stepped open-pit mine. A dead bucket excavator bridges the pit; rivers of cooling slag cross the benches.
 const Lib := preload("res://scripts/maps/shared/lib_a.gd")
-const RUST := Color("a86a4c"); const RUST_D := Color("74503f"); const IRON := Color("5d6165"); const IRON_L := Color("8b9094")
-const YELLOW := Color("c99c48"); const SOOT := Color("2e2a2c"); const HOT := Color("ff6a1c"); const CONC := Color("8f8377"); const SULPH := Color("c9b04a")
+const RUST := Color("9a4e2c"); const RUST_D := Color("4e2216"); const IRON := Color("4a4e58"); const IRON_L := Color("6e6a70")
+const YELLOW := Color("e0a020"); const SOOT := Color("1c181a"); const HOT := Color("ff6a1c"); const CONC := Color("5a4a44"); const SULPH := Color("f0c828")
 const ROADS := [161.0, -17.0, 72.0, 252.0, 205.0, 25.0, 118.0, -62.0]  # degrees of radial haul ramps
 const RIVER := [Vector2(-34, -112), Vector2(-26, -84), Vector2(-14, -58), Vector2(-24, -36), Vector2(-27, -12), Vector2(-20, 12), Vector2(0, 24), Vector2(22, 18), Vector2(30, 2)]
 var kit; var l
@@ -40,11 +40,11 @@ func height(x: float, z: float) -> float:
 	return h
 func color(x: float, z: float, y: float, slope: float) -> Color:
 	var n := sin(x * 0.17 + z * 0.09) * sin(z * 0.21 - x * 0.05)
-	var g := Color("7a5c4c").lerp(Color("515356"), clampf(0.5 + n * 0.9, 0, 1))
+	var g := Color("4a3c3a").lerp(Color("2c2a2e"), clampf(0.5 + n * 0.9, 0, 1))
 	if slope > 0.1:
 		var band := sin(y * 2.1 + sin(x * 0.06) * 1.2)
-		var c := Color("3f4144").lerp(Color("8a6857"), 0.5 + 0.5 * band)
-		if band > 0.8: c = Color("b9b8ae").lerp(c, 0.35)
+		var c := Color("2a282c").lerp(Color("8a4a2a"), 0.5 + 0.5 * band)
+		if band > 0.8: c = Color("e0b030").lerp(c, 0.35)
 		g = g.lerp(c, clampf((slope - 0.1) * 6.0, 0, 1))
 	var rv := river(x, z)
 	if rv < 9.0: g = g.lerp(SOOT, 1.0 - Lib.lin(3.0, 9.0, rv))
@@ -53,8 +53,8 @@ func color(x: float, z: float, y: float, slope: float) -> Color:
 func build(k) -> void:
 	kit = k; l = Lib.new(k)
 	for a in ROADS: _dirs.append(Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))))
-	kit.env({"sky_top": Color("4d555f"), "sky_horizon": Color("a39c98"), "ground": Color("3c3a3b"), "fog_color": Color("8f8b8c"), "fog_density": 0.0024,
-		"sun_dir": Vector3(-31, -128, 0), "sun_color": Color("e6e4e2"), "sun_energy": 1.6, "ambient": Color("a2abb8"), "ambient_energy": 0.7})
+	kit.env({"sky_top": Color("3a2430"), "sky_horizon": Color("e07a3a"), "ground": Color("2a1c1a"), "fog_color": Color("8a6a5c"), "fog_density": 0.0013,
+		"sun_dir": Vector3(-31, -128, 0), "sun_color": Color("ffd4a4"), "sun_energy": 1.6, "ambient": Color("828498"), "ambient_energy": 0.7, "hills": Color("2c1c1e"), "hill_tops": Color("5e3428")})
 	kit.ambience = "machine"; kit.kill_y = -15.0
 	kit.terrain(300.0, 150, height, color)
 	kit.bounds = AABB(Vector3(-126, -20, -110), Vector3(252, 120, 220))
@@ -118,7 +118,7 @@ func _excavator() -> void:
 	var wb := Basis.from_euler(Vector3(0, 0.6, PI / 2 - 0.2))
 	for i in 12:
 		var a := TAU * i / 12; var p: Vector3 = wc + wb * Vector3(cos(a) * 8.0, 0, sin(a) * 8.0)
-		kit.blob(p, Vector3(1.5, 1.3, 1.5), YELLOW.darkened(0.1 * (i % 3)), {"sides": 6, "rings": 4, "yaw": a, "collide": i % 2 == 0})
+		kit.box(p, Vector3(2.3, 1.5, 2.6), YELLOW.darkened(0.12 * (i % 3)), {"taper": 0.7, "roll": 0.2 * (i % 3 - 1), "pitch": a, "collide": i % 2 == 0})
 		l.beam(wc, p, 0.3, 0.3, IRON_L, {"collide": false})
 	l.keep(45, -20, 9)
 	# tail belt down to the southern bench (5 m)

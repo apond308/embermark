@@ -36,6 +36,7 @@ func _ready() -> void:
 	load("res://scripts/core/input_setup.gd").ensure()
 	_layer = _canvas(10); _hud_layer = _canvas(5); _top_layer = _canvas(20)
 	_parse_args()
+	get_tree().auto_accept_quit = false      # quit_game() answers the window's close button
 	var settings := _script(UI_DIR + "settings.gd")
 	if settings != null: settings.apply(get_tree())
 	sfx = _service("res://scripts/audio/sfx.gd", "Sfx")
@@ -48,6 +49,20 @@ func _ready() -> void:
 		Engine.max_physics_steps_per_frame = maxi(8, int(8 * _args.speed))
 	if _args.auto != "": start_match(_auto_cfg())
 	else: show_screen(_args.screen if _args.screen != "" else "title", {})
+
+var _quitting := false
+## Silences every sound and gives the audio thread a moment to let go of them, otherwise they are reported as leaks.
+func quit_game() -> void:
+	if _quitting: return
+	_quitting = true
+	process_mode = Node.PROCESS_MODE_DISABLED        # nothing may start another sound
+	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for p: Node in get_tree().root.find_children("*", kind, true, false): p.stop(); p.stream = null
+	await get_tree().create_timer(0.12, true, false, true).timeout
+	get_tree().quit()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: quit_game()
 
 func _canvas(layer: int) -> CanvasLayer:
 	var c := CanvasLayer.new(); c.layer = layer; add_child(c)
@@ -71,7 +86,7 @@ func _service(path: String, node_name: String) -> Node:
 ## Every page's navigate signal lands here.
 func navigate(to: String, payload: Dictionary = {}) -> void:
 	match to:
-		"quit": get_tree().quit()
+		"quit": quit_game()
 		"resume": resume()
 		"restart": start_match(_last_cfg)
 		"match":
@@ -141,6 +156,9 @@ func start_match(cfg: Dictionary) -> void:
 	await m.ready_to_start
 	_apply_sun_setting()
 	_make_hud()
+	for i in 90:                      # reading the overhead map back stalls the picture, so do it behind the loading page
+		if hud == null or hud.get("pictures_done") != false: break
+		await get_tree().process_frame
 	if _args.stats and ResourceLoader.exists("res://tools/battle_probe.gd"):
 		_probe = load("res://tools/battle_probe.gd").new(); _probe.setup(m); m.add_child(_probe)
 	m.start()
@@ -315,7 +333,7 @@ func _auto_cfg() -> Dictionary:
 	return cfg
 
 func _process(delta: float) -> void:
-	if _loading_match: return
+	if _loading_match or _quitting: return
 	_clock += delta
 	if match_node != null: _match_process(delta)
 	for s: Dictionary in _args.shots:
@@ -324,7 +342,7 @@ func _process(delta: float) -> void:
 		if _args.stats and match_node != null:
 			_print_stats()
 			if is_instance_valid(_probe): print("SUMMARY ", _probe.summary())
-		get_tree().quit()
+		quit_game()
 
 func _match_process(delta: float) -> void:
 	if _args.stats:
@@ -333,10 +351,10 @@ func _match_process(delta: float) -> void:
 	if _args["class"] != "": _auto_deploy()
 	if _over_t >= 0.0:
 		_over_t += delta / maxf(Engine.time_scale, 0.01)
-		if _over_t >= RESULT_DELAY and _args.quit >= 0.0:
+		if _args.quit >= 0.0 and _over_t >= (RESULT_DELAY if not _args.shots.is_empty() else 1.0):
 			# a timed test has nothing left to watch, unless it still owes a picture
 			if _args.shots.all(func(s): return s.has("done")): _args.quit = 0.0
-		elif _over_t >= RESULT_DELAY:
+		elif _args.quit < 0.0 and _over_t >= RESULT_DELAY:
 			var r: Dictionary = match_node.result
 			leave_match()
 			show_screen("results", r)

@@ -30,7 +30,7 @@ func _ready() -> void:
 	# capture of a neutral post: 10 s for one soldier
 	var c = m.post_by_id("c"); var cp: Vector3 = c.global_position
 	var a = put("con_warden", 0, cp + Vector3(3, 0, 0))
-	await secs(5.0); ok("half taken", absf(c.progress - 0.5) < 0.06, str(c.progress))
+	await secs(5.0); ok("part taken", absf(c.progress - 5.0 / 8.0) < 0.06, str(c.progress))
 	var b = put("fer_riveter", 1, cp + Vector3(-3, 0, 0)); await secs(1.0); var held: float = c.progress; await secs(2.0)
 	ok("contested freezes", c.contested and absf(c.progress - held) < 0.001)
 	b.die(null, ""); await secs(5.5); ok("captured", c.team == 0 and seen.has("cap_c_0")); ok("capture credited", m.stats[a.get_instance_id()].captures == 1 and m.team_score[0] >= 25)

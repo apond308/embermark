@@ -3,6 +3,8 @@ extends RefCounted
 ## Writes only unit.cmd / yaw / pitch on foot, and vehicle.cmd while riding.
 const EYE := 1.6
 const SIGHT := {"assault": 85.0, "breacher": 95.0, "marksman": 190.0, "support": 75.0, "special": 85.0, "hero": 100.0}
+## On the way to an objective only enemies this close are worth stopping for, unless somebody is already hitting us.
+const ENGAGE := {"assault": 40.0, "breacher": 48.0, "marksman": 190.0, "support": 28.0, "special": 36.0, "hero": 45.0}
 ## [too close, ideal, too far] in metres
 const RANGES := {"assault": [7.0, 24.0, 55.0], "breacher": [12.0, 30.0, 70.0], "marksman": [28.0, 80.0, 190.0],
 	"support": [3.0, 11.0, 26.0], "special": [5.0, 16.0, 40.0], "hero": [6.0, 22.0, 60.0]}
@@ -146,6 +148,7 @@ func think(_dt: float) -> void:
 func _perceive(now: float) -> void:
 	var eye: Vector3 = unit.eye_pos()
 	var sight: float = SIGHT.get(role, 85.0)
+	if goal.get("kind") == "attack" and now - hurt_at > 1.6 and is_instance_valid(goal.get("post")) and _flat(position(), goal.post.global_position) > 32.0: sight = ENGAGE.get(role, 40.0)
 	if is_instance_valid(target) and target.alive and _still_hostile(target):
 		if _can_see(target, eye, sight * 1.15):
 			target_visible = true; target_seen_at = now
@@ -295,8 +298,8 @@ func _look_for_mending() -> void:
 	mend = null
 	if role != "support" or (target != null and target_visible) or unit.weapons.is_empty(): return
 	var w: Dictionary = unit.weapons[0]
-	if w.mag <= 0 or not MENDERS.has(w.id): return
-	mend = director.find_patient(self, MENDERS[w.id], float(w.def.range) * 0.85)
+	if w.mag <= 0 or not MENDERS.has(Data.base_id(w.id)): return
+	mend = director.find_patient(self, MENDERS[Data.base_id(w.id)], float(w.def.range) * 0.85)
 
 const MENDERS := {"tuning_fork": true, "brine_sprayer": true, "sporecaster": true, "scrap_blunderbuss": false}   # value: also heals soldiers
 var mend: Node3D = null
@@ -401,7 +404,8 @@ func _think_fight(now: float, hp_frac: float) -> void:
 		if _flat(position(), goal.post.global_position) < goal.post.radius * 0.85: pressing = false
 		elif now > press_at:
 			press_at = now + randf_range(1.2, 3.0)
-			pressing = d > r[1] * 1.5 or randf() < 0.5 + bold * 0.45
+			# At the edge of the ring everybody goes in: a post is not taken from outside it.
+			pressing = d > r[1] * 1.5 or randf() < 0.5 + bold * 0.45 or (_flat(position(), goal.post.global_position) < goal.post.radius * 2.5 and hp_frac > 0.35)
 		if pressing:
 			if d < r[0] + 1.0: pressing = false
 			elif not has_dest or dest.distance_to(goal.pos) > 4.5: _go_to(goal.pos, false)
@@ -454,7 +458,7 @@ func _seek_cover() -> bool:
 	return true
 
 func _own_heal_ready() -> bool:
-	return unit.def.ability in ["medkit", "heal_pulse"] and unit.ability_ready_at <= director.now
+	return unit.def.ability in ["medkit", "heal_pulse", "ammo_crate"] and unit.ability_ready_at <= director.now
 
 func _reload_if_safe(frac: float) -> void:
 	if unit.weapons.is_empty(): return
@@ -482,7 +486,7 @@ func _consider_ability(now: float) -> void:
 			go = hp_frac < 0.55 or director.wounded_near(pos, team, 9.0) >= (1 if a == "medkit" else 2)
 		"ammo_crate":
 			var w: Dictionary = unit.weapons[0]
-			go = (w.reserve < w.def.reserve * 0.4 or director.dry_near(pos, team, 9.0) >= 2) and (not seen or d > 20.0)
+			go = hp_frac < 0.55 or director.wounded_near(pos, team, 9.0) >= 1 or ((w.reserve < w.def.reserve * 0.4 or director.dry_near(pos, team, 9.0) >= 2) and (not seen or d > 20.0))
 		"repair_turret":
 			go = (state == "hold" and goal.get("post") != null and _flat(pos, goal.post.global_position) < 16.0) or (seen and goal.get("kind") == "defend" and d > 12.0 and d < 45.0 and unit.grounded) or (seen and d > 15.0 and d < 40.0 and randf() < 0.05)
 		"mine":

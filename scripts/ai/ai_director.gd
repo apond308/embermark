@@ -2,7 +2,9 @@ extends Node
 ## Runs both armies: recruits bots in waves, keeps class balance, forms squads, hands out objectives, vehicles and heroes,
 ## and spreads all thinking over frames. Also offers shared senses and tactical queries to the brains.
 const BRAIN := preload("res://scripts/ai/bot_brain.gd")
-const WAVE := 6.0
+const WAVE := 9.0
+const WAVE_SWING := 2.5          # the side holding fewer posts reinforces this many seconds sooner, the other as much later
+const FOCUS_TIME := 40.0         # how long an army keeps massing on one post before it picks another
 const SQUAD_SIZE := 4
 const MAX_THINKS := 5            # brains allowed to think per physics tick
 const HERO_PLAYER_GRACE := 25.0  # the player gets first pick of a hero for this long
@@ -22,9 +24,12 @@ var _alive: Array = [[], []]     # team -> living soldiers on foot or riding
 var _cache_at := -1.0
 var _wave_at: Array = [0.0, 3.0]
 var _dead_count: Array = [0, 0]
+var _arriving: Array = [0, 0]    # soldiers of the current wave still to come in
 var _opened: Array = [false, false]
 var _cursor := 0
 var _plan_at: Array = [0.5, 1.7]
+var _focus: Array = [null, null] # post each army is massing on
+var _focus_until: Array = [0.0, 0.0]
 var _veh_at := 2.0
 var _loud := {}                  # shooter instance id -> time of last shot
 var _abandoned := {}             # vehicle instance id -> time until which nobody boards it
@@ -63,6 +68,7 @@ func _physics_process(dt: float) -> void:
 	if now - _cache_at > 0.2: _refresh()
 	for t in 2:
 		_recruit(t)
+		_bring_in(t)
 		if now > _plan_at[t]:
 			_plan_at[t] = now + 3.5
 			_plan(t)
@@ -132,25 +138,32 @@ func _deployables() -> Array:
 
 func _recruit(t: int) -> void:
 	if now < _wave_at[t]: return
-	_wave_at[t] = now + WAVE
+	_wave_at[t] = now + WAVE + signf(match_node.posts_of(t).size() - match_node.posts_of(1 - t).size()) * WAVE_SWING
 	if int(match_node.tickets[t]) <= 0: return
 	var mine := 0
 	for b in brains:
 		if b.team == t and b.valid(): mine += 1
 	var need := _wanted(t) - mine
 	if need <= 0: return
-	var own: Array = match_node.posts_of(t)
+	var own: Array = match_node.open_posts(t)
 	if own.is_empty(): return
 	if not _opened[t]: _opened[t] = true
 	else: need = mini(need, maxi(4, int(_wanted(t) * 0.6)))
 	_consider_hero(t)
-	for i in need:
-		if int(match_node.tickets[t]) <= 0 or match_node.over: return
-		var post = _spawn_post(t, own)
-		if post == null: return
-		var pos: Vector3 = match_node.spawn_point(post)
-		var u = match_node.spawn_unit(_pick_class(t), t, pos, _spawn_yaw(pos, t))
-		if u != null: _adopt(u)
+	_arriving[t] = need
+
+## The wave comes in one soldier per side and tick, so a full wave never stalls a frame.
+func _bring_in(t: int) -> void:
+	if _arriving[t] <= 0: return
+	_arriving[t] -= 1
+	if int(match_node.tickets[t]) <= 0 or match_node.over: _arriving[t] = 0; return
+	var own: Array = match_node.open_posts(t)
+	if own.is_empty(): _arriving[t] = 0; return
+	var post = _spawn_post(t, own)
+	if post == null: return
+	var pos: Vector3 = match_node.spawn_point(post)
+	var u = match_node.spawn_unit(_pick_class(t), t, pos, _spawn_yaw(pos, t))
+	if u != null: _adopt(u)
 
 func _consider_hero(t: int) -> void:
 	if not match_node.has_method("hero_available"): return
@@ -158,7 +171,7 @@ func _consider_hero(t: int) -> void:
 	if h.is_empty(): _hero_seen[t] = -1.0; return
 	if _hero_seen[t] < 0.0: _hero_seen[t] = now
 	if int(match_node.cfg.get("player_team", -1)) == t and now - _hero_seen[t] < HERO_PLAYER_GRACE: return
-	var own: Array = match_node.posts_of(t)
+	var own: Array = match_node.open_posts(t)
 	var post = _spawn_post(t, own)
 	if post == null: return
 	var pos: Vector3 = match_node.spawn_point(post)
@@ -173,9 +186,15 @@ func _adopt(u: Node3D) -> void:
 	b.setup(u, self)
 	brains.append(b)
 	stats.spawned += 1
-	var best = null
+	# Join a squad that is short of people and working close to where this one came in.
+	var best = null; var bs := INF
 	for s in squads[u.team]:
-		if best == null or s.members.size() < best.members.size(): best = s
+		if s.members.size() >= SQUAD_SIZE + 2: continue
+		var far := 40.0
+		if s.post != null and is_instance_valid(s.post): far = u.global_position.distance_to(s.post.global_position)
+		var cost: float = far + s.members.size() * 22.0
+		if cost < bs: bs = cost; best = s
+	if best == null: best = squads[u.team][0]
 	best.members.append(b); b.squad = best
 	u.set("squad", best.id)
 	b.next_think = now + randf() * 0.4
@@ -201,7 +220,8 @@ func _spawn_post(t: int, own: Array):
 	return best
 
 func _pick_class(t: int) -> String:
-	var list: Array = Data.FACTIONS[match_node.faction_of(t)].classes
+	var pal: String = match_node.cfg.get("allies", ["", ""])[t] if "cfg" in match_node else ""      # campaign pacts: a third of the line is the ally's
+	var list: Array = Data.FACTIONS[pal if pal != "" and randf() < 0.34 else match_node.faction_of(t)].classes
 	var have := {}
 	var total := 1.0
 	for u in _alive[t]:
@@ -234,6 +254,24 @@ func _centre(s: Dictionary) -> Vector3:
 		if b.valid(): c += b.position(); n += 1
 	return c / n if n > 0 else Vector3.INF
 
+## The post an army masses on. Weakly held and close to our own ground scores best, so a side that is behind strikes where the
+## leader is thin instead of feeding squads one at a time into the strongest post.
+func _pick_focus(t: int) -> void:
+	var cur = _focus[t]
+	if cur != null and is_instance_valid(cur) and cur.team != t and now < _focus_until[t]: return
+	var best = null; var bs := -INF
+	var own: Array = match_node.posts_of(t)
+	for p in match_node.posts:
+		if p.team == t: continue
+		var near := 200.0
+		for q in own: near = minf(near, p.global_position.distance_to(q.global_position))
+		var s: float = -near / 40.0 - count_hostile(p.global_position, t, p.radius + 18.0) * 0.28 + randf() * 0.9
+		if p == cur: s -= 1.2                       # that attack failed; try elsewhere
+		if p.team == -1: s += 0.4
+		if s > bs: bs = s; best = p
+	_focus[t] = best
+	_focus_until[t] = now + FOCUS_TIME * randf_range(0.8, 1.25)
+
 ## Scores every post for every squad; crowded objectives lose value so squads spread out and hit from several sides.
 func _plan(t: int) -> void:
 	var own := 0; var hostile := 0
@@ -246,7 +284,12 @@ func _plan(t: int) -> void:
 	order.shuffle()
 	var total := 0
 	for s in order: if not s.members.is_empty(): total += 1
-	var max_guards := total if hostile == 0 else (maxi(1, int(total * (0.5 if own > hostile + 1 else 0.34))) if own > 0 else 0)
+	var behind: bool = own < match_node.posts_of(1 - t).size()
+	var max_guards := total if hostile == 0 else (maxi(0 if behind else 1, int(total * (0.25 if behind else 0.34))) if own > 0 else 0)
+	# The opening is a race for empty posts; massing starts once the front has settled.
+	var mass := 0
+	if now > 30.0 and hostile > 0:
+		_pick_focus(t); mass = maxi(2, ceili(total * (0.7 if behind else 0.5)))
 	for s: Dictionary in order:
 		if s.members.is_empty(): continue
 		var c := _centre(s)
@@ -262,14 +305,15 @@ func _plan(t: int) -> void:
 				var threat := count_hostile(p.global_position, t, p.radius + 22.0)
 				var friends := friends_within(p.global_position, t, p.radius + 12.0)
 				var falling: bool = p.capturing_team == 1 - t and p.progress > 0.0
-				v = 0.15 - d / 160.0 - crowd * 0.9
+				v = 0.15 - d / 90.0 - crowd * 0.9
 				if threat > friends: v += 0.9
 				if falling: v += 1.2
 				# A little standing guard on posts close to the enemy.
 				if threat == 0 and not falling: v += 0.35 if _front_distance(p, t) < 55.0 else -0.4
 			else:
-				v = 1.0 - d / 170.0 - crowd * 0.55
+				v = 1.0 - d / 75.0 - crowd * 0.45
 				if p.team == -1: v += 0.35
+				if p == _focus[t] and crowd < mass: v += 0.9 + crowd * 0.55
 				if p.capturing_team == t and p.progress > 0.0: v += 0.4
 				if own == 0: v += 0.5
 			if s.post == p and s.kind == k and now - s.since < 70.0: v += 0.45
@@ -544,14 +588,14 @@ func find_heal(b) -> Vector3:
 	var pos: Vector3 = b.position()
 	var best := Vector3.INF; var bd := 55.0
 	for d in _deployables():
-		if not is_instance_valid(d) or not d.alive or d.kind != "medkit" or int(d.team) != b.team: continue
+		if not is_instance_valid(d) or not d.alive or not d.kind in ["medkit", "ammo_crate"] or int(d.team) != b.team: continue
 		var l: float = pos.distance_to(d.global_position)
 		if l < bd: bd = l; best = nav.closest(d.global_position)
 	if best != Vector3.INF: return best
 	for u in _alive[b.team]:
 		if not is_instance_valid(u) or u == b.unit or u.vehicle != null: continue
 		var mender: bool = u.weapons.size() > 0 and b.MENDERS.get(u.weapons[0].id, false)
-		if not mender and (not (u.def.ability in ["medkit", "heal_pulse"]) or u.ability_ready_at > now + 3.0): continue
+		if not mender and (not (u.def.ability in ["medkit", "heal_pulse", "ammo_crate"]) or u.ability_ready_at > now + 3.0): continue
 		var l: float = pos.distance_to(u.global_position)
 		if l < minf(bd, 35.0): bd = l; best = u.global_position
 	return best

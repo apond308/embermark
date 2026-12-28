@@ -76,16 +76,16 @@ func _choose_look(s: Shot) -> void:
 	s.size = 1.0
 	if s.def.kind == "thrown":
 		s.look = {"amber": Look.SEEDCASE, "slag": Look.CANISTER, "crystal": Look.PRISM, "brine": Look.FLOAT}.get(s.flavour, Look.CANISTER); return
-	match s.weapon:
+	match Data.base_id(s.weapon):
 		"thorn_mortar": s.look = Look.POD; return
 		"slag_thrower": s.look = Look.INGOT; return
 		"shatter_bell": s.look = Look.BELL; return
 		"depth_launcher": s.look = Look.CHARGE; return
 		"lamp_cannon": s.look = Look.LANTERN; return
-		"seedstorm", "harpoon_carbine", "angler_rifle": s.look = Look.HARPOON; return
+		"seedstorm": s.look = Look.HARPOON; return
 		"v_cannon", "v_bomb":
 			s.look = {"amber": Look.POD, "slag": Look.INGOT, "crystal": Look.BELL, "brine": Look.CHARGE}.get(s.flavour, Look.INGOT); s.size = 1.7; return
-	s.look = {"amber": Look.BEAD, "slag": Look.RIVET, "crystal": Look.SHARD, "brine": Look.HARPOON}.get(s.flavour, Look.RIVET)
+	s.look = {"amber": Look.BEAD, "slag": Look.RIVET, "crystal": Look.SHARD, "brine": Look.BEAD}.get(s.flavour, Look.RIVET)
 	if s.weapon == "sidearm" or s.weapon == "turret_gun": s.size = 0.8
 	elif s.weapon.begins_with("v_"): s.size = 1.6
 

@@ -53,7 +53,7 @@ func color(x: float, z: float, y: float, slope: float) -> Color:
 
 func build(k) -> void:
 	kit = k; l = Lib.new(k); mud.seed = 5; mud.frequency = 0.03; mud.fractal_octaves = 4
-	kit.env({"sky_top": Color("3a3d44"), "sky_horizon": Color("b3aca4"), "ground": Color("5a636b"), "fog_color": Color("a09d9a"), "fog_density": 0.0021,
+	kit.env({"sat": 0.5, "vivid": 0.92, "sky_top": Color("3a3d44"), "sky_horizon": Color("b3aca4"), "ground": Color("5a636b"), "fog_color": Color("a09d9a"), "fog_density": 0.0021,
 		"sun_dir": Vector3(-27, 52, 0), "sun_color": Color("dfe9f5"), "sun_energy": 1.4, "ambient": Color("8f949c"), "ambient_energy": 0.42})
 	kit.ambience = "wind"; kit.kill_y = -15.0
 	kit.terrain(280.0, 140, height, color)

@@ -6,21 +6,18 @@ is one soldier among them. Everything (models, textures, sounds, music, UI) is g
 Embermark is its own universe. Do not imitate Star Wars or any other franchise: no lookalike characters, helmets, armour,
 vehicles, weapons, creatures, places, level layouts, logos, UI art, sound signatures, musical themes or names. No glowing
 swords, no telekinesis, no white-plated troopers, no walkers shaped like known ones. Design from the blurbs in data.gd.
-Faction looks (see Art direction, which wins over any older note): Concord = charred ironwood plate, oilcloth, frost. Syndicate = bulky riveted scarred-steel pressure-suits, soot, small rust-orange marks.
-Choir = floating smoke-dark faceted crystal, no faces, faint violet core. Tidebound = verdigrised diving rigs, round portholes, black rubber.
+Twelve races, one per world: see scripts/core/races.gd for story, trait and kit, and scripts/units/race_parts.gd for bodies.
 
-## Art direction (CHANGED by the user during the build; mandatory for everyone, including integrator and playtester)
-Cold, bleak, grounded war. The first screenshots looked like a warm, cheerful tree game: that is a failure.
-- Palette: steel grey, slate blue, dirty snow, wet concrete, black rock. Low saturation. Overcast or night skies, haze, long sight lines.
-- Bright color only for weapon fire, explosions, fires, small lamps and team markers, so they stand out against the grey.
-- No lush foliage, round cartoon canopies, candy colors, golden light or cosy villages. Trees are dead, bare and black. Emberfall and
-  Slag Terraces may glow, but as small hot light in a cold, dark place.
-- Soldiers: military proportions (about 7.5 heads tall), layered hard plates, webbing, packs, scuffs. Never toy-like or chunky-cute.
-- Maps: ruins, bunkers, trenches, wrecks, smoke columns, huge landmarks and mountain or cliff silhouettes behind the playfield.
-- UI: dark gunmetal and off-white with one restrained ember accent. No parchment, wood or warm cream backgrounds.
-- map_kit.gd grades all solid colors, skies and fog centrally (grade()). Models, FX and UI are not graded: choose cold colors there.
-- The originality rule still applies in full: the mood is cold, the designs are Embermark's own.
-Integrator: check every screen, model and map against this list and fix mismatches. Playtester: check it again from fresh screenshots.
+## Art direction
+Many planets, many peoples. Every world has its own strong palette and must be recognisable from a thumbnail.
+- Drowned Timberline is the one grey, snowy, concrete world. Fungal Reach is deep green forest. Tidal Foundry is yellow sand and blue sea.
+  Kitehold terracotta and teal, Windmill Steppe gold, Choral Canyon rose and violet, Mirror Flats pink and blue, Slag Terraces black and
+  orange, Lantern Deep dark teal and purple, Archive Ring brass and wood with a green garden, Frostworks clear blue ice, Emberfall dark red.
+- Color is rich but not loud. map_kit.gd eases it centrally (GRADE_SAT); a map can ask for less with the env option "sat".
+- PS2-era detail: worn, layered surfaces and grounded proportions. Never flat, toy-like or cartoonish.
+- Races differ in body, not only in color: head shape, limbs, feet, posture. No shared sea or sailor theme.
+- UI: dark gunmetal and off-white with one ember accent.
+- The originality rule applies in full.
 
 ## Already written: read first, do not rewrite
 scripts/core/data.gd (autoload Data), scripts/core/bus.gd (autoload Bus), scripts/world/map_kit.gd,
@@ -52,22 +49,22 @@ If one has a real bug, make the smallest fix and report it.
 
 ## Match node (core): scripts/core/match.gd extends Node3D
 Created by main.gd. `setup(cfg)` before add_child. cfg = {map:String, factions:[id,id], player_team:int(0/1, or -1 to spectate),
-bots_per_team:int=16, tickets:int=150, difficulty:float 0..1, heroes:bool, mode:"conquest"}.
+bots_per_team:int=16, tickets:int=150, tickets_by_team:[int,int] (optional, uneven start),  difficulty:float 0..1, heroes:bool, mode:"conquest"}.
 Fields: `cfg, kit, units:Array, vehicles:Array, posts:Array, tickets:Array[int,int], player (Unit or null), controller, combat, ai, nav, hud,
-elapsed:float, over:bool, stats:Dictionary` (unit instance id -> {name,team,kills,deaths,captures,score}).
+start_tickets:Array[int,int], elapsed:float, over:bool, stats:Dictionary` (unit instance id -> {name,team,kills,deaths,captures,score}).
 Methods:
 - `spawn_unit(class_id, team, pos, yaw, is_player=false) -> Unit` ; `faction_of(team)->String` ; `team_color(team)->Color`
-- `posts_of(team)->Array` ; `spawn_point(post)->Vector3` (safe random ground point) ; `enemies_near(pos, team, radius)->Array`
+- `posts_of(team)->Array` ; `open_posts(team)->Array` (own posts not under attack, or all of them if every one is: where reinforcements may arrive) ; `spawn_point(post)->Vector3` (safe random ground point) ; `enemies_near(pos, team, radius)->Array`
 - `request_player_spawn(class_id, post)` ; `player_switch_to_spectate()` ; `hero_available(team)->Array[String]`
 Children nodes: World (holder of the map), Units, Vehicles, Projectiles, Fx.
-Rules: a spawn after death costs 1 ticket. Holding more than half the posts drains 1 enemy ticket per 4 s. A side loses at 0 tickets,
+Rules: a spawn after death costs 1 ticket. Holding more than half the posts drains 1 enemy ticket per 4 s (per 2 s for a side trailing by 8% of its starting tickets, per 6 s for one leading by as much). A side loses at 0 tickets,
 or after 15 s with no posts and no living units. Heroes unlock per team at score thresholds, one alive per team, 1 life each unlock.
 Vehicles respawn at pads 30 s after destruction; pad team -1 uses the owner of the nearest post. Units under kit.kill_y die; units
 outside kit.bounds get a 8 s warning then die. Skip vehicle pads whose class the MAPS entry disables.
 
 ## Command post (core): Node3D
-Fields `id, post_name, team(-1/0/1), radius, progress(0..1), capturing_team, contested`. 10 s to neutralise, then 10 s to take, faster with more
-units (cap 4x), frozen when contested. Visual: an original tall "ember brazier" pylon whose flame/banner takes the team colour.
+Fields `id, post_name, team(-1/0/1), radius, progress(0..1), capturing_team, contested`. 8 s to neutralise, then 8 s to take, faster with more
+units (cap 4x), frozen when contested; a side with at least twice the numbers is not contested but works at 0.6 speed. `under_attack()->bool`. Visual: an original tall "ember brazier" pylon whose flame/banner takes the team colour.
 
 ## Unit (unit): scripts/units/unit.gd extends CharacterBody3D (layer 2, mask 1|4|8), origin at feet
 `setup(match, class_id, team, is_player)` before add_child.
@@ -94,7 +91,7 @@ Hits call `take_damage` on Units, Vehicles and deployables (same signature). fx.
 ability effects, death effects. A deployable is a StaticBody3D on layer 8 with `team, hp, take_damage(...)`.
 
 ## AI (ai)
-ai_director.gd extends Node, `setup(match)`: fills both teams to bots_per_team (respawn waves of ~6 s), balances classes, assigns goals (attack/defend posts, take
+ai_director.gd extends Node, `setup(match)`: fills both teams to bots_per_team (respawn waves of ~9 s, sooner for the side with fewer posts, brought in one soldier per tick), balances classes, assigns goals (attack/defend posts, take
 vehicles, hero use), staggers brain thinking. bot_brain.gd: `setup(unit, director)`, `think(delta)`, `drive(delta)`; writes only unit.cmd/yaw/pitch, or vehicle.cmd when driving.
 nav.gd: `setup(match)`, bakes a NavigationMesh from kit.body at runtime (agent radius 0.5, max climb 0.5, slope 48), `path(from,to)->PackedVector3Array`, `is_ready()`, straight-line fallback.
 Bots must unstick themselves, use cover a little, aim imperfectly by difficulty, use abilities and grenades sensibly, and never see through walls.

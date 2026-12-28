@@ -2,13 +2,13 @@ extends RefCounted
 ## Windmill Steppe: a frozen grey battlefield of seized turbines. West farm vs east silos.
 ## Lanes: sunken farmstead (north, -4), the fallen giant turbine and dry ford (middle), turbine hill (south, +8).
 const Parts := preload("res://scripts/maps/kit_parts.gd")
-const GRASS := Color("5f6668")
-const GRASS_HI := Color("8b9497")
-const EARTH := Color("45454a")
-const PALE := Color("aab4ba")
-const TEAL := Color("4a5a66")
-const WOOD := Color("4c4846")
-const STONE := Color("7f868c")
+const GRASS := Color("c08a2e")
+const GRASS_HI := Color("e8b84a")
+const EARTH := Color("8a4a2c")
+const PALE := Color("f0dcb0")
+const TEAL := Color("2f7f86")
+const WOOD := Color("7a4a2c")
+const STONE := Color("a8906e")
 var k
 var p: Parts
 
@@ -33,10 +33,10 @@ func _c(x: float, z: float, y: float, slope: float) -> Color:
 
 func build(kit) -> void:
 	k = kit; p = Parts.new(kit)
-	kit.env({"sky_top": Color("5a6672"), "sky_horizon": Color("a9b4bd"), "ground": Color("50565c"), "fog_color": Color("9aa6b0"), "fog_density": 0.0022, "sun_dir": Vector3(-34, 58, 0),
-		"sun_color": Color("dfe8f2"), "sun_energy": 1.3, "ambient": Color("93a2b2"), "ambient_energy": 0.55})
+	kit.env({"sky_top": Color("4a86c4"), "sky_horizon": Color("ffc67a"), "ground": Color("a8752e"), "fog_color": Color("f2c088"), "fog_density": 0.0016, "sun_dir": Vector3(-24, 58, 0),
+		"sun_color": Color("ffcf86"), "sun_energy": 1.8, "ambient": Color("9aa8c8"), "ambient_energy": 0.55, "hills": Color("a05a34"), "hill_tops": Color("d98f4e")})
 	kit.ambience = "wind"; kit.kill_y = -20.0
-	p.pad(-100, 12, 17, 2.0, 10); p.pad(100, -12, 17, 2.0, 10); p.pad(-14, -64, 15, -3.0, 9); p.pad(18, 68, 13, 9.0, 12); p.pad(6, 0, 8, 0.0, 9); p.pad(52, 26, 11, 2.0, 8); p.pad(-50, -26, 9, 2.0, 8); p.pad(-52, 40, 9, 3.0, 8); p.pad(52, -46, 9, 2.0, 8)
+	p.pad(-100, 12, 17, 2.0, 10); p.pad(100, -12, 17, 2.0, 10); p.pad(-14, -64, 15, -3.0, 9); p.pad(8, 68, 13, 9.0, 12); p.pad(6, 0, 8, 0.0, 9); p.pad(52, 26, 11, 2.0, 8); p.pad(-50, -26, 9, 2.0, 8); p.pad(-52, 40, 9, 3.0, 8); p.pad(52, -46, 9, 2.0, 8)
 	p.road(Vector3(-84, 2, 10), Vector3(6, 0, 4), 4.0); p.road(Vector3(6, 0, 4), Vector3(84, 2, -10), 4.0)
 	p.road(Vector3(-86, 2, 2), Vector3(-26, -3, -60), 3.6); p.road(Vector3(0, -3, -64), Vector3(88, 2, -20), 3.6)
 	p.road(Vector3(-88, 2, 22), Vector3(6, 9, 70), 3.6); p.road(Vector3(30, 9, 66), Vector3(90, 2, 2), 3.6)
@@ -50,9 +50,9 @@ func build(kit) -> void:
 	p.backdrop(132.0, 330.0, 3, 56, func(a, t): return -3.0 + sin(a * 9.0) * 3.0 * t, Color("565c62"), Color("6f7880"))
 	_giant(); _farm(); _hill(); _homes(); _outposts(); _fields()
 	for q in [[-62.0, -88.0, 42.0], [70.0, -84.0, 38.0], [-84.0, 82.0, 40.0], [88.0, 78.0, 36.0], [18.0, 86.0, 34.0]]: _turbine(k.on_ground(q[0], q[1]), q[2], -p.rf(0.1, 2.0))
-	kit.post("barn", "Red Barn Rise", kit.on_ground(-100, 12), 0); kit.post("silos", "Silo Nine", kit.on_ground(100, -12), 1)
-	kit.post("giant", "The Fallen Giant", kit.on_ground(6, 0), -1); kit.post("farm", "Sunken Farmstead", kit.on_ground(-14, -64), -1)
-	kit.post("hill", "Turbine Hill", kit.on_ground(18, 66), -1); kit.post("granary", "The Granary", kit.on_ground(52, 26), -1); kit.post("well", "Drover's Well", kit.on_ground(-50, -26), -1)
+	kit.post("barn", "Black Barn Rise", kit.on_ground(-100, 12), 0); kit.post("silos", "Silo Nine", kit.on_ground(100, -12), 1)
+	kit.post("giant", "The Fallen Giant", kit.on_ground(0, 0), -1); kit.post("farm", "Sunken Farmstead", kit.on_ground(-14, -64), -1)
+	kit.post("hill", "Turbine Hill", kit.on_ground(8, 66), -1); kit.post("granary", "The Granary", kit.on_ground(52, 26), -1); kit.post("well", "Drover's Well", kit.on_ground(-50, -26), -1)
 	kit.vehicle_pad("scout", kit.on_ground(-90, 24), -PI / 2, 0); kit.vehicle_pad("heavy", kit.on_ground(-88, 3), -PI / 2, 0); kit.vehicle_pad("flyer", kit.on_ground(-106, 27), -PI / 2, 0)
 	kit.vehicle_pad("scout", kit.on_ground(90, -24), PI / 2, 1); kit.vehicle_pad("heavy", kit.on_ground(88, -3), PI / 2, 1); kit.vehicle_pad("flyer", kit.on_ground(106, -27), PI / 2, 1)
 	kit.vehicle_pad("scout", kit.on_ground(44, 22), 0.0, -1)
@@ -81,7 +81,7 @@ func _giant() -> void: # a toppled turbine: tower is a raised walkway, hub is th
 	p.house(c + Vector3(-1, 0.05, 9.5) , Vector3(7, 4.2, 5), 0.0, Color("8a9ea0"), {"doors": "ew", "roof": "", "win": false})
 	for i in 3: # blades speared into the ground
 		var q: Array = [[15.0, 10.0, 0.5, 0.35], [-16.0, 13.0, -0.6, -0.4], [22.0, -17.0, 1.2, 0.3]][i]; var g: Vector3 = k.on_ground(c.x + q[0], c.z + q[1])
-		k.box(g + Vector3.UP * 6, Vector3(3.0, 17, 0.7), PALE, {"yaw": q[2], "roll": q[3], "taper": 0.6}); k.box(g + Vector3(-sin(q[3]) * 7.6 * cos(q[2]), 13.2, sin(q[3]) * 7.6 * sin(q[2])), Vector3(2.0, 2.0, 0.8), Color("6a4038"), {"yaw": q[2], "roll": q[3], "collide": false})
+		k.box(g + Vector3.UP * 6, Vector3(3.0, 17, 0.7), PALE, {"yaw": q[2], "roll": q[3], "taper": 0.6, "plain": true}); k.box(g + Vector3(-sin(q[3]) * 7.6 * cos(q[2]), 13.2, sin(q[3]) * 7.6 * sin(q[2])), Vector3(2.0, 2.0, 0.8), Color("6a4038"), {"yaw": q[2], "roll": q[3], "collide": false})
 		p.rock(g + Vector3(1.5, 0, 0.5), 1.8, EARTH)
 	k.cyl(c + Vector3(9.5, 1.8, 6.0), 2.4, 3.4, TEAL, {"sides": 12, "roll": 1.35, "yaw": 0.6}); k.cyl(c + Vector3(-8.6, 0.7, 2.0), 1.2, 1.5, Color("55636a"), {"sides": 8})
 	for q in [[-5, -5], [6, -6], [8, -2], [-4, 5]]: p.crates(k.on_ground(c.x + q[0] * 1.3, c.z + q[1] * 1.3), Color("555b5e"), 3)
@@ -104,7 +104,7 @@ func _plough(c: Vector3, yaw: float) -> void: # broad-wheeled field machine, lon
 	for i in 5: k.box(Parts.at(c, yaw, Vector3(-2 + i, 0.6, 3.4)), Vector3(0.15, 1.3, 1.0), Color("6a6460"), {"yaw": yaw, "pitch": 0.4})
 
 func _hill() -> void:
-	var c: Vector3 = k.on_ground(18, 66)
+	var c: Vector3 = k.on_ground(8, 66)
 	p.house(c + Vector3(-10, 0.05, -4), Vector3(6, 4.0, 7), 0.15, STONE, {"doors": "ew", "roof_col": TEAL, "trim": PALE})
 	for i in 14: # ring of low sandbag-like stones, open west, east and south
 		var a := TAU * i / 14.0

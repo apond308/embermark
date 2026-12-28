@@ -1,13 +1,13 @@
 extends RefCounted
 ## Lantern Deep: a cavern city wrapped around a bottomless well. West gate vs east gate.
 ## Lanes: high dwellings terrace (north, +6), the well and its three bridges (middle), sunken glow gardens (south, -4).
-const ROCK := Color("4a4468")
-const ROCK_LIT := Color("766a8c")
-const CLAY := Color("767c84")
-const TIMBER := Color("3d4046")
-const AMBER := Color("a5622c")
-const CYAN := Color("2f727c")
-const PINK := Color("5f6f96")
+const ROCK := Color("2a3a5a")
+const ROCK_LIT := Color("3f6a86")
+const CLAY := Color("6a5a94")
+const TIMBER := Color("4a3050")
+const AMBER := Color("ff9a3a")
+const CYAN := Color("1fd0c8")
+const PINK := Color("c050e0")
 const WELL := 18.0
 const Parts := preload("res://scripts/maps/kit_parts.gd")
 var k
@@ -35,8 +35,8 @@ func _c(x: float, z: float, y: float, slope: float) -> Color:
 
 func build(kit) -> void:
 	k = kit; p = Parts.new(kit)
-	kit.env({"indoor": true, "fog_color": Color("26303a"), "fog_density": 0.006, "sun_dir": Vector3(-70, 25, 0), "sun_color": Color("9fb4cc"), "sun_energy": 0.85,
-		"ambient": Color("8296b0"), "ambient_energy": 0.95})
+	kit.env({"indoor": true, "rubble": 0.7, "fog_color": Color("0e2438"), "fog_density": 0.0070, "sun_dir": Vector3(-70, 25, 0), "sun_color": Color("7fc4e8"), "sun_energy": 0.8,
+		"ambient": Color("6a80d0"), "ambient_energy": 0.85})
 	kit.ambience = "cave"; kit.kill_y = -22.0
 	p.pad(-55, 13, 7, 0.0); p.pad(55, -13, 7, 0.0); p.pad(2, -46, 8, 6.0); p.pad(-6, 48, 8, -4.0); p.pad(-36, -13, 7, 0.0); p.pad(37, 13, 7, 0.0)
 	for q in [[-24.0, -46.0], [25.0, -47.0], [-44.0, -40.0], [45.0, -40.0]]: p.pad(q[0], q[1], 6, 6.0, 3)
@@ -49,10 +49,10 @@ func build(kit) -> void:
 	kit.post("gate_e", "Echo Stair", kit.on_ground(55, -13), 1)
 	kit.post("well", "The Wellhead", Vector3(0, 0.0, 0), -1, 7.0)
 	kit.post("terrace", "Lamplighter Terrace", kit.on_ground(2, -46), -1)
-	kit.post("gardens", "Glow Gardens", kit.on_ground(-6, 48), -1)
+	kit.post("gardens", "Drowned Gardens", kit.on_ground(-6, 48), -1)
 	kit.post("weavers", "Weavers' Row", kit.on_ground(-36, -13), -1)
 	kit.post("pumps", "Pump Court", kit.on_ground(37, 13), -1)
-	p.motes(Color("5f8f98"), 400, Vector3(60, 11, 60), Vector3(0.15, 0.25, 0.1), 0.08, true, Vector3(0, 9, 0))
+	p.motes(Color("56646c"), 400, Vector3(60, 11, 60), Vector3(0.15, 0.25, 0.1), 0.08, true, Vector3(0, 9, 0))
 
 func _well() -> void:
 	var o := Vector3.ZERO
@@ -61,26 +61,31 @@ func _well() -> void:
 		p.arc_wall(Vector3(0, -7.0 - ring * 8.0, 0), WELL + 0.2, 0, TAU, 0.35, 0.5, CYAN.lerp(PINK, ring / 5.0), [], {"segs": 30, "mat": "glow", "collide": false, "vary": 0.25})
 	k.cyl(Vector3(0, -0.6, 0), 8.6, 1.2, Color("8d7480"), {"sides": 18, "top": Color("b39a94")})
 	k.cyl(Vector3(0, -4.2, 0), 2.0, 6.0, ROCK_LIT, {"sides": 9, "top_radius": 7.6})
-	p.arc(o, 5.4, 6.0, 0, TAU, 0.06, 0.06, AMBER, {"mat": "glow", "collide": false, "thick": 0.05, "segs": 24})
+	p.arc(o, 5.4, 6.0, 0, TAU, 0.06, 0.06, Color("33373c"), {"collide": false, "thick": 0.05, "segs": 24})
 	for i in 3:
 		var a := TAU * i / 3.0 + 0.55; var u: Vector3 = p.polar(1.0, a)
 		p.plank(u * 8.2, u * (WELL - 1.0), 4.4, Color("8a6358"), {"rail": Color("c9986a"), "thick": 0.5})
 		for s in [-1.0, 1.0]:
 			var side: Vector3 = Vector3(-u.z, 0, u.x) * s * 2.6
-			k.cyl(u * (WELL + 0.4) + side + Vector3.UP * 2.6, 0.5, 5.2, Color("7f6a86"), {"sides": 6, "top_radius": 0.35}); k.blob(u * (WELL + 0.4) + side + Vector3.UP * 5.6, Vector3.ONE * 0.6, AMBER, {"mat": "glow", "collide": false})
+			k.cyl(u * (WELL + 0.4) + side + Vector3.UP * 2.6, 0.5, 5.2, Color("7f6a86"), {"sides": 6, "top_radius": 0.35}); k.box(u * (WELL + 0.4) + side + Vector3.UP * 5.6, Vector3(0.7, 0.9, 0.7), AMBER if i == 0 else Color("23262a"), {"mat": "glow" if i == 0 else "solid", "collide": false})
 	for i in 9: # low parapets on the platform, open at the bridges
 		var a := TAU * i / 9.0 + 0.55
 		if i % 3 != 0: k.box(p.polar(8.0, a, 0.55), Vector3(2.6, 1.1, 0.5), Color("7b6478"), {"yaw": -a + PI / 2, "top": Color("bda39a")})
-	# the great lantern: a grown glass bell with trailing filaments, hung from the roof
-	var L := Vector3(0, 19, 0)
-	k.cyl(L + Vector3.UP * 14, 0.5, 18, Color("574a7c"), {"sides": 6, "top_radius": 2.4, "collide": false})
-	k.blob(L, Vector3(5.6, 4.6, 5.6), Color("56737e"), {"mat": "glow", "collide": false, "sides": 12, "rings": 7})
-	k.blob(L + Vector3.UP * 0.4, Vector3(7.4, 6.0, 7.4), Color("3c4c5c"), {"mat": "glass", "collide": false, "sides": 14, "rings": 8})
-	k.cyl(L + Vector3.UP * 5.2, 5.6, 1.6, Color("7a5a52"), {"sides": 14, "top_radius": 2.6, "collide": false})
-	for i in 14:
-		var a := TAU * i / 14.0; var r := 5.4 + (i % 2) * 1.3; var l := 6.0 + (i % 3) * 2.2
-		p.beam(p.polar(r, a, L.y - 2.5), p.polar(r + 0.7, a, L.y - 2.5 - l), 0.12, PINK, {"mat": "glow", "collide": false}); k.blob(p.polar(r + 0.7, a, L.y - 2.7 - l), Vector3.ONE * 0.32, CYAN, {"mat": "glow", "collide": false, "sides": 5, "rings": 4})
-	k.light(L + Vector3.DOWN * 5, Color("a9c6d6"), 60, 4.2); k.light(Vector3(0, -12, 0), CYAN, 26, 2.5)
+	# the great lantern: an iron cage the size of a house, hung from the roof. Its glass is gone and one lamp still burns.
+	var L := Vector3(0, 19, 0); var iron := Color("2c3036")
+	k.cyl(L + Vector3.UP * 15, 0.5, 18, iron, {"sides": 6, "top_radius": 2.4, "collide": false})
+	for i in 10:
+		var a := TAU * i / 10.0; var prev: Vector3 = p.polar(2.2, a, L.y + 7.0)
+		for q in [[5.6, 4.6], [7.2, 0.5], [6.4, -4.0], [3.4, -7.0]]:
+			var e: Vector3 = p.polar(q[0], a, L.y + q[1])
+			if not (i in [3, 4] and q[1] < 0.0): p.beam(prev, e, 0.42, iron, {"collide": false})
+			prev = e
+	for q in [[5.7, 4.6], [7.3, 0.5], [6.5, -4.0]]: p.arc(L + Vector3.UP * q[1], q[0] - 0.35, q[0] + 0.25, 0.0 if q[1] > 0.0 else 2.9, TAU, 0, 0, iron.lightened(0.08), {"thick": 0.4, "segs": 20, "collide": false})
+	k.cyl(L + Vector3.UP * 7.2, 2.8, 1.2, Color("3a3230"), {"sides": 14, "top_radius": 1.2, "collide": false})
+	k.cyl(L + Vector3.UP * 1.5, 0.9, 5.0, Color("8fa9b8"), {"sides": 8, "mat": "glow", "collide": false}); k.cyl(L + Vector3.UP * 4.6, 1.3, 1.2, iron, {"sides": 8, "collide": false})
+	for i in 5: # chains that once held its counterweights
+		var a := TAU * i / 5.0 + 0.3; p.beam(p.polar(6.2, a, L.y - 4.0), p.polar(6.4, a, L.y - 8.0 - i * 1.3), 0.14, iron, {"collide": false})
+	k.light(L + Vector3.DOWN * 5, Color("a9c6d6"), 60, 4.6); k.light(Vector3(0, -12, 0), CYAN, 26, 2.5)
 
 ## Round clay dwelling with real doorways. doors = angles.
 func _bell_house(c: Vector3, r: float, h: float, doors: Array, col: Color, glow: Color) -> void:
@@ -88,9 +93,9 @@ func _bell_house(c: Vector3, r: float, h: float, doors: Array, col: Color, glow:
 	for d in doors: gaps.append([d, 3.0, 3.1])
 	k.cyl(c + Vector3.DOWN * 0.7, r + 0.3, 1.5, col.darkened(0.3), {"sides": 14, "top": col.darkened(0.12)})
 	p.arc_wall(c, r, 0, TAU, h, 0.5, col, gaps, {"segs": 16, "windows": [1.3, 2.5]})
-	k.cyl(c + Vector3.UP * (h + 1.2), r + 0.9, 2.4, p.vary(Color("6e4a78"), 0.1), {"sides": 14, "top_radius": r * 0.42}); k.cyl(c + Vector3.UP * (h + 2.7), r * 0.42, 0.8, glow, {"sides": 10, "mat": "glow", "collide": false, "top_radius": r * 0.3})
+	k.cyl(c + Vector3.UP * (h + 1.2), r + 0.9, 2.4, p.vary(Color("6e4a78"), 0.1), {"sides": 14, "top_radius": r * 0.42}); k.cyl(c + Vector3.UP * (h + 2.7), r * 0.42, 0.8, Color("2a2d31"), {"sides": 10, "collide": false, "top_radius": r * 0.3})
 	k.cyl(c + Vector3.UP * (h + 3.4), r * 0.5, 0.9, Color("5a3d5e"), {"sides": 10, "top_radius": 0.1, "collide": false})
-	p.arc_wall(c + Vector3.UP * (h - 0.55), r + 0.3, 0, TAU, 0.18, 0.2, glow, [], {"segs": 16, "mat": "glow", "collide": false})
+	p.arc_wall(c + Vector3.UP * (h - 0.55), r + 0.3, 0, TAU, 0.18, 0.2, Color("33363b"), [], {"segs": 16, "collide": false})
 	for d in doors: k.box(c + p.polar(r, d, 3.25), Vector3(3.6, 0.3, 1.1), TIMBER, {"yaw": -d + PI / 2, "collide": false})
 	k.light(c + Vector3.UP * (h - 0.8), glow, r * 2.4, 1.8)
 
@@ -103,7 +108,7 @@ func _terrace() -> void:
 		if absf(absf(x + 2) - 37.0) > 4.8 and absf(x + 2) > 4.8:
 			var bal := absf(absf(x + 2) - 17.0) < 5.6 # flush under the balconies
 			k.box(Vector3(x + 2, 2.8 if bal else 3.2, -32.4), Vector3(4.05, 6.5 if bal else 6.9, 1.4), p.vary(Color("6f6088"), 0.08), {"top": Color("a08c9c")})
-			if int(x) % 3 == 0: k.box(Vector3(x + 2, 2.6, -31.65), Vector3(1.0, 1.8, 0.12), AMBER, {"mat": "glow", "collide": false})
+			if int(x) % 3 == 0: k.box(Vector3(x + 2, 2.6, -31.65), Vector3(1.0, 1.8, 0.12), AMBER if int(x) % 2 == 0 else Color("17191d"), {"mat": "glow" if int(x) % 2 == 0 else "solid", "collide": false})
 			elif not bal: k.box(Vector3(x + 2, 7.2, -32.4), Vector3(4.05, 1.1, 0.7), Color("84708f"))
 		x += 4.0
 	_bell_house(Vector3(-24, 6, -46), 5.2, 4.2, [0.2, 2.3], CLAY, AMBER); _bell_house(Vector3(25, 6, -47), 5.4, 4.4, [PI - 0.2, 1.0], Color("a8846a"), AMBER)
@@ -121,16 +126,16 @@ func _gardens() -> void:
 		if q.z < 33 or Vector2(q.x + 6, q.z - 48).length() < 8.5: continue
 		var h := p.rf(1.4, 5.5); var c: Color = [CYAN, PINK, Color("51668a"), Color("4a8a86")][i % 4]
 		var b: Vector3 = k.on_ground(q.x, q.z, h / 2 - 0.2)
-		k.cyl(b, h * 0.11 + 0.1, h, Color("b9a6d8"), {"sides": 6, "top_radius": h * 0.07 + 0.05}); k.cyl(b + Vector3.UP * (h / 2 + h * 0.08), h * 0.42, h * 0.24, c.darkened(0.25), {"sides": 9, "top_radius": h * 0.12, "collide": h > 3.0})
-		k.cyl(b + Vector3.UP * (h / 2 - h * 0.05), h * 0.36, 0.08, c, {"sides": 9, "mat": "glow", "collide": false})
+		k.cyl(b, h * 0.11 + 0.1, h, Color("8d9196"), {"sides": 6, "top_radius": h * 0.07 + 0.05}); k.cyl(b + Vector3.UP * (h / 2 + h * 0.08), h * 0.42, h * 0.24, c.darkened(0.25), {"sides": 9, "top_radius": h * 0.12, "collide": h > 3.0})
+		if i % 4 == 0: k.cyl(b + Vector3.UP * (h / 2 - h * 0.05), h * 0.3, 0.08, c, {"sides": 9, "mat": "glow", "collide": false})
 	for q in [[-26, 46, 5.0], [16, 52, 6.0], [30, 42, 4.0], [-38, 40, 3.4], [4, 38, 3.0]]: # pools
 		var c: Vector3 = k.on_ground(q[0], q[1]); c.y = -3.86
-		k.cyl(c, q[2], 0.1, Color("1d4f5a"), {"sides": 14, "mat": "glow", "collide": false})
+		k.cyl(c, q[2], 0.1, Color("12303a"), {"sides": 14, "mat": "glow", "collide": false})
 		p.arc_wall(Vector3(c.x, -4.3, c.z), q[2] + 0.2, 0, TAU, 0.95, 0.6, Color("6a628e"), [[p.rf(0, TAU), 4.0, 5.0]], {"segs": 14})
 		k.light(c + Vector3.UP * 1.6, CYAN, 13, 1.6)
 	for i in 7: # planter walls across the slope: staggered cover
 		var xx := -39.0 + i * 13.0; k.box(k.on_ground(xx, 33 + (i % 2) * 5, 0.5), Vector3(6.5, 1.7, 1.2), Color("75698f"), {"yaw": p.rf(-0.3, 0.3), "top": Color("3f9a80")})
-		for j in 5: p.tuft(k.on_ground(xx + p.rf(-2.8, 2.8), 33 + (i % 2) * 5, 1.2), 1.2, 0.35, Color("3a7a78"), 3, "glow")
+		for j in 5: p.tuft(k.on_ground(xx + p.rf(-2.8, 2.8), 33 + (i % 2) * 5, 1.2), 1.2, 0.35, Color("4a5a58"), 3)
 	# arbour over the post
 	var c0: Vector3 = k.on_ground(-6, 48)
 	for i in 6:
@@ -172,19 +177,18 @@ func _columns() -> void: # living rock towers carved into homes, roof to floor
 		var c: Vector3 = k.on_ground(q[0], q[1], -1.0); var r: float = q[2]
 		k.cyl(c + Vector3.UP * 6, r * 1.25, 14, p.vary(ROCK_LIT, 0.1), {"sides": 9, "top_radius": r * 0.8, "yaw": p.rf(0, 3)}); k.cyl(c + Vector3.UP * 23, r * 0.8, 20, p.vary(ROCK, 0.1), {"sides": 9, "top_radius": r * 2.0, "collide": false})
 		for j in 7:
-			var a := p.rf(0, TAU); var y := p.rf(5.0, 14.0); k.box(c + p.polar(r * 0.98 - (y - 5) * 0.01, a, y), Vector3(0.8, 1.3, 0.7), [AMBER, AMBER, PINK, CYAN][j % 4], {"mat": "glow", "collide": false, "yaw": -a + PI / 2})
+			var a := p.rf(0, TAU); var y := p.rf(5.0, 14.0); var lit := j == 0; k.box(c + p.polar(r * 0.98 - (y - 5) * 0.01, a, y), Vector3(0.7, 1.1, 0.7), AMBER if lit else Color("15171a"), {"mat": "glow" if lit else "solid", "collide": false, "yaw": -a + PI / 2})   # one window in seven still has a light
 		p.arc(c + Vector3.UP * 10, r * 0.8, r * 1.5, 0, TAU, 0, 0, TIMBER, {"thick": 0.3, "segs": 9, "collide": false})
 	for q in [[0, 2], [2, 4], [1, 11], [3, 5], [0, 10], [6, 0], [3, 7], [1, 0]]: # lantern strings
 		var a: Vector3 = Vector3(spots[q[0]][0], 11, spots[q[0]][1]); var b: Vector3 = Vector3(spots[q[1]][0], 11, spots[q[1]][1]); var n := int(a.distance_to(b) / 5.0)
 		p.cable(a, b, 2.5, Color("4a3a55"), 0.07)
 		for i in range(1, n):
-			var t := float(i) / n; k.blob(a.lerp(b, t) - Vector3.UP * (10.0 * t * (1.0 - t) + 0.4), Vector3(0.3, 0.42, 0.3), [AMBER, Color("8c4a24"), AMBER, PINK][i % 4], {"mat": "glow", "collide": false, "sides": 5, "rings": 4})
+			var t := float(i) / n; var on: bool = (i + int(q[0])) % 6 == 1; k.box(a.lerp(b, t) - Vector3.UP * (10.0 * t * (1.0 - t) + 0.45), Vector3(0.34, 0.6, 0.34), AMBER if on else Color("23262a"), {"mat": "glow" if on else "solid", "collide": false, "taper": 0.7})
 
 func _dressing() -> void:
 	for i in 46: # stalactites
 		var a := p.rf(0, TAU); var r := p.rf(14, 60); var l := p.rf(4, 13); var q: Vector3 = p.polar(r, a, 40 - maxf(0, r - 30) * 0.28 - l * 0.3)
 		k.cyl(q, 0.05, l, p.vary(Color("463c70"), 0.12), {"sides": 5, "top_radius": l * 0.16, "collide": false})
-		if i % 4 == 0: k.blob(q - Vector3.UP * l * 0.5, Vector3.ONE * 0.35, CYAN, {"mat": "glow", "collide": false, "sides": 5, "rings": 4})
 	for i in 70: # rubble at the cavern edge
 		var a := TAU * i / 70.0 + p.rf(-0.03, 0.03); var r := _rim(a) + p.rf(-1.0, 1.0); var q: Vector3 = p.polar(r, a)
 		if absf(q.z - signf(q.x) * -13) < 7 and absf(q.x) > 50: continue
@@ -199,6 +203,6 @@ func _dressing() -> void:
 	for q in [[-20, 5, 0.4], [21, -6, 2.0], [-10, 30, 1.2]]: p.wreck(k.on_ground(q[0] * 1.2, q[1] * 1.2), q[2], 0.8)
 	for q in [[-46, 24, 0.5], [46, -26, 0.5], [-26, -14, 0.9], [27, 26, 0.3]]: var c: Vector3 = k.on_ground(q[0], q[1]); p.sandbags(c, c + Vector3(cos(q[2]), 0, sin(q[2])) * 5.0)
 	for q in [[-44, 10], [43, -10], [20, 24], [-20, -26]]: p.barrel(k.on_ground(q[0], q[1]), Color("3a3d42")); p.fire(k.on_ground(q[0], q[1], 1.2), 0.55)
-	for i in 150: # glowing lichen tufts
+	for i in 60: # pale lichen, a few tufts still faintly alight
 		var a := p.rf(0, TAU); var r := p.rf(24, 64); var q: Vector3 = p.polar(r, a)
-		p.tuft(k.on_ground(q.x, q.z, -0.05), 0.5, 0.2, [Color("3fc7b4"), Color("7a62d8"), Color("3f9ad0")][i % 3], 3)
+		p.tuft(k.on_ground(q.x, q.z, -0.05), 0.5, 0.2, [Color("59666a"), Color("6a7074"), Color("4d5a60")][i % 3], 3)

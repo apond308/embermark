@@ -5,15 +5,18 @@ const Fx := preload("res://scripts/combat/fx.gd")
 
 ## hp, life in seconds (0 = permanent), collision box size
 const SPEC := {
-	"turret": {"hp": 260.0, "life": 60.0, "box": Vector3(0.9, 1.35, 0.9)},
+	"turret": {"hp": 240.0, "life": 45.0, "box": Vector3(0.9, 1.35, 0.9)},
 	"emplacement": {"hp": 520.0, "life": 0.0, "box": Vector3(1.1, 1.5, 1.1)},
 	"mine": {"hp": 15.0, "life": 100.0, "box": Vector3(0.6, 0.18, 0.6)},
 	"medkit": {"hp": 60.0, "life": 22.0, "box": Vector3(0.55, 0.6, 0.55)},
 	"ammo_crate": {"hp": 90.0, "life": 30.0, "box": Vector3(0.85, 0.6, 0.6)},
 	"shield_wall": {"hp": 650.0, "life": 10.0, "box": Vector3(4.0, 2.3, 0.4)},
 }
-const SIGHT := 42.0
+const SIGHT := 36.0
+const SENTRY_WAKE := 0.6      # seconds between spotting somebody and the first shot
+const SENTRY_SPREAD := 1.6    # multiplies the weapon spread, so distance is some protection
 const AID_RADIUS := 3.6
+const SEALANT := 8.0          # health per half second beside a Syndicate supply crate
 const REBUILD_TIME := 45.0
 const MINE_ARM := 1.1
 
@@ -129,6 +132,7 @@ func _aid(t: float) -> void:
 			if u.hp < u.max_hp:
 				u.heal(14.0, owner_unit); uses -= 1
 		else:
+			if u.hp < u.max_hp: u.heal(SEALANT, owner_unit)     # the crate also carries suit patches
 			var id: int = u.get_instance_id()
 			if t < _given.get(id, 0.0): continue
 			if u.add_ammo():
@@ -160,7 +164,7 @@ func _sentry(delta: float, t: float) -> void:
 		_burst += 1
 		_next_shot = t + 0.2 + (0.55 if _burst % 6 == 0 else 0.0)
 		var dir := -_head.global_basis.z.normalized()
-		combat.fire(self, "turret_gun", from + dir * 0.75 * scale_mul, dir, team, {"attacker": owner_unit})
+		combat.fire(self, "turret_gun", from + dir * 0.75 * scale_mul, dir, team, {"attacker": owner_unit, "spread_mult": SENTRY_SPREAD})
 
 func _acquire() -> void:
 	var from := _head.global_position
@@ -174,7 +178,7 @@ func _acquire() -> void:
 		if seen[i].get("cloaked"): continue
 		var seats = seen[i].get("seats")
 		if seats is Array and seats.count(null) == seats.size(): continue
-		if combat.line_of_sight(from, combat.center_of(seen[i])): _target = seen[i]; return
+		if combat.line_of_sight(from, combat.center_of(seen[i])): _target = seen[i]; _next_shot = maxf(_next_shot, combat.now() + SENTRY_WAKE); return
 
 ## Engineers' sentries also patch nearby hulls.
 func _mend_hulls() -> void:

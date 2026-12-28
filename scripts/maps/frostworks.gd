@@ -2,13 +2,13 @@ extends RefCounted
 ## The Frostworks: ice quarry. South haul depot vs north boiler yard.
 ## Lanes: crane terrace (west, +5), the stepped pit under the hanging block (middle, -10), steam tunnels in the ice ridge (east).
 const Parts := preload("res://scripts/maps/kit_parts.gd")
-const ICE := Color("7f9db2")
-const ICE_D := Color("4f6a80")
-const SNOW := Color("ccd6dd")
-const ROCK := Color("454c54")
-const STEEL := Color("5b636b")
-const DARK := Color("2f343a")
-const CONC := Color("7d848a")
+const ICE := Color("5cc0f0")
+const ICE_D := Color("1f78c0")
+const SNOW := Color("f2faff")
+const ROCK := Color("3a4a6a")
+const STEEL := Color("d0602c")
+const DARK := Color("26304a")
+const CONC := Color("8aa0b8")
 var k
 var p: Parts
 
@@ -33,7 +33,7 @@ func _c(x: float, z: float, y: float, slope: float) -> Color:
 
 func build(kit) -> void:
 	k = kit; p = Parts.new(kit)
-	kit.env({"sky_top": Color("5d6c7a"), "sky_horizon": Color("b4c0c9"), "fog_color": Color("a3b1bc"), "fog_density": 0.0024, "sun_dir": Vector3(-28, -52, 0), "sun_color": Color("e6eef6"), "sun_energy": 1.25, "ambient": Color("8fa3b8"), "ambient_energy": 0.6})
+	kit.env({"sky_top": Color("1f74d0"), "sky_horizon": Color("d2f0ff"), "fog_color": Color("c0e4f8"), "fog_density": 0.0013, "sun_dir": Vector3(-34, -52, 0), "sun_color": Color("fffaf0"), "sun_energy": 1.55, "ambient": Color("8abcf0"), "ambient_energy": 0.6, "hills": Color("3f6fa0"), "hill_tops": Color("f4fbff")})
 	kit.ambience = "wind"; kit.kill_y = -26.0
 	p.road(Vector3(14, 0.5, 72), Vector3(14, -10, 24), 4.6, 2.5); p.road(Vector3(-14, 0.5, -72), Vector3(-14, -10, -24), 4.6, 2.5)
 	p.road(Vector3(-60, 0.4, 24), Vector3(-34, -5, 24), 3.8, 2.0); p.road(Vector3(60, 0.4, -24), Vector3(34, -5, -24), 3.8, 2.0)

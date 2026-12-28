@@ -100,7 +100,7 @@ func _ready() -> void:
 	_smoke = _puffs(14, 2.6, Color(0.1, 0.1, 0.11, 0.62), 0.7, 2.6, 2.4); _smoke.position = model.smoke_point; add_child(_smoke)
 	_fire = _puffs(12, 0.55, Color(1.0, 0.45, 0.12, 0.9), 0.55, 0.15, 2.8, true); _fire.position = model.smoke_point; add_child(_fire)
 	if def.move != "flyer":
-		var dc: Color = DUST[def.faction]; dc.a = 0.3
+		var dc: Color = DUST.get(def.faction, Color("8d8a84")); dc.a = 0.3
 		_dust = _puffs(14, 1.3, dc, 0.6, 2.2, 0.7); _dust.position = Vector3(0, 0.2, size.z * 0.42); add_child(_dust)
 
 func _team_color() -> Color:

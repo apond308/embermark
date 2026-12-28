@@ -7,7 +7,7 @@ func _init() -> void:
 	for m in d.MAPS: o.append("| %s | %s | %s | %s | %s | `%s` |" % [m.name, m.planet, "yes" if m.vehicles else "no", "yes" if m.flyers else "no", m.blurb, m.id])
 	for f in d.FACTIONS:
 		var fd: Dictionary = d.FACTIONS[f]
-		o.append("\n## %s\n\n*%s era.* %s\n" % [fd.name, d.ERAS[fd.era].name, fd.blurb])
+		o.append("\n## %s\n\n*Home world: %s. %s: %s* %s\n" % [fd.name, d.map_def(fd.world).name, fd.trait, fd.trait_text, fd.blurb])
 		o.append("| Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |\n|---|---|---|---|---|---|---|")
 		for id in fd.classes + fd.heroes:
 			var c: Dictionary = d.unit_def(id)

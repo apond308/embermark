@@ -142,7 +142,7 @@ func _sloped(from: Vector3, to: Vector3, w: float, col: Color, thick: float, sol
 		var e := 0.35; from -= Vector3(d.x, d.y, d.z) / maxf(run, 0.01) * e; run += e; d = to - from
 	var x := w / 2; var b0 := -thick; var b1 := (-thick if solid else d.y - thick)
 	var q := [Vector3(-x, b0, 0), Vector3(x, b0, 0), Vector3(x, b1, -run), Vector3(-x, b1, -run), Vector3(-x, 0, 0), Vector3(x, 0, 0), Vector3(x, d.y, -run), Vector3(-x, d.y, -run)]
-	k._convex(q, [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], from, col, with(o, {"yaw": atan2(-d.x, -d.z)}), 1, Vector3.ZERO)
+	k._convex(q, [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], from, Color(col, 0.5), with(o, {"yaw": atan2(-d.x, -d.z), "top": Color(o.get("top", col), 0.5)}), 1, Vector3.ZERO)
 
 ## Annular sector slab. y0->y1 lets it climb (spiral ramps). opts: thick, segs + box opts
 func arc(c: Vector3, r0: float, r1: float, a0: float, a1: float, y0: float, y1: float, col: Color, o := {}) -> void:
@@ -153,6 +153,7 @@ func arc(c: Vector3, r0: float, r1: float, a0: float, a1: float, y0: float, y1: 
 		var a := lerpf(a0, a1, float(i) / n); var b := lerpf(a0, a1, float(i + 1) / n); var ya := lerpf(y0, y1, float(i) / n); var yb := lerpf(y0, y1, float(i + 1) / n)
 		var q := [polar(r0, a, ya - th), polar(r1, a, ya - th), polar(r1, b, yb - th), polar(r0, b, yb - th), polar(r0, a, ya), polar(r1, a, ya), polar(r1, b, yb), polar(r0, b, yb)]
 		var cc: Color = vary(col, o.get("vary", 0.03))
+		if o.get("mat", "solid") == "solid": cc.a = 0.5
 		k._convex(q, [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], c, cc, o, 1, Vector3.ZERO)
 
 ## Straight wall between two base points. openings: [distance to centre, width, bottom, top]
@@ -202,7 +203,7 @@ func house(c: Vector3, size: Vector3, yaw: float, col: Color, o := {}) -> void:
 		"flat": k.box(at(c, yaw, Vector3(0, h + 0.2, 0)), Vector3(size.x + 0.6, 0.4, size.z + 0.6), rc, {"yaw": yaw})
 		"gable":
 			var xx := x + 0.6; var zz := z + 0.6; var rh: float = o.get("roof_h", size.x * 0.35)
-			k._convex([Vector3(-xx, 0, -zz), Vector3(xx, 0, -zz), Vector3(xx, 0, zz), Vector3(-xx, 0, zz), Vector3(0, rh, -zz), Vector3(0, rh, zz)], [[0, 1, 2, 3], [0, 1, 4], [2, 3, 5], [1, 2, 5, 4], [3, 0, 4, 5]], at(c, yaw, Vector3(0, h, 0)), rc, {"yaw": yaw}, 1, Vector3.ZERO)
+			k._convex([Vector3(-xx, 0, -zz), Vector3(xx, 0, -zz), Vector3(xx, 0, zz), Vector3(-xx, 0, zz), Vector3(0, rh, -zz), Vector3(0, rh, zz)], [[0, 1, 2, 3], [0, 1, 4], [2, 3, 5], [1, 2, 5, 4], [3, 0, 4, 5]], at(c, yaw, Vector3(0, h, 0)), Color(rc, 0.25), {"yaw": yaw}, 1, Vector3.ZERO)
 
 # ---------- props ----------
 func rock(pos: Vector3, s: float, col: Color, o := {}) -> void: # angular shattered stone
@@ -221,6 +222,22 @@ func dead_tree(pos: Vector3, h: float, col := Color("26262a")) -> void:
 		var t := rf(0.4, 0.95); var b := pos.lerp(top, t); var a := TAU * i / 5.0 + rf(-0.5, 0.5); var l := h * rf(0.2, 0.42) * (1.25 - t)
 		var e := b + polar(l, a, l * rf(0.35, 0.9)); beam(b, e, w * 0.6, col, {"collide": false})
 		beam(b.lerp(e, 0.6), b.lerp(e, 0.6) + polar(l * 0.5, a + rf(-1.0, 1.0), l * rf(0.2, 0.6)), w * 0.35, col, {"collide": false})
+## Living broadleaf tree: solid trunk, forked limbs and overlapping leaf masses. Leaves never block movement or shots.
+func leaf_tree(pos: Vector3, h: float, leaf: Color, bark := Color("5a4230")) -> void:
+	var top := pos + polar(h * rf(0.02, 0.1), rf(0, TAU)) + Vector3.UP * h * 0.72; var w := h * 0.028 + 0.14
+	limb(pos - Vector3.UP * 0.5, top, w * 1.5, w * 0.6, bark, {"sides": 7})
+	for i in 3: var a := TAU * i / 3.0 + rf(-0.4, 0.4); limb(pos + Vector3.UP * w * 1.6, pos + polar(w * 4.0, a, -0.3), w * 0.8, w * 0.25, bark, {"sides": 5, "collide": false})
+	for i in 5:
+		var a := TAU * i / 5.0 + rf(-0.4, 0.4); var b := pos.lerp(top, rf(0.6, 0.95)); var e := b + polar(h * rf(0.16, 0.26), a, h * rf(0.06, 0.18))
+		limb(b, e, w * 0.5, w * 0.2, bark, {"sides": 5, "collide": false}); rock(e - Vector3.UP * h * 0.04, h * rf(0.13, 0.19), leaf.darkened(rf(0.0, 0.25)), {"collide": false})
+	rock(top - Vector3.UP * h * 0.04, h * rf(0.18, 0.24), leaf.lightened(0.08), {"collide": false})
+## Fern: a ring of broad arching fronds.
+func fern(pos: Vector3, s: float, col: Color) -> void:
+	var a0 := rf(0, TAU)
+	for i in 6:
+		var a := a0 + TAU * i / 6.0; var c := vary(col, 0.14); var side := polar(s * 0.16, a + PI / 2); var mid := pos + polar(s * 0.5, a, s * rf(0.45, 0.6)); var tip := pos + polar(s * rf(0.95, 1.15), a, s * 0.2)
+		k._tri(pos, mid - side, mid + side, Vector3.UP, c, "solid"); k._tri(mid - side, tip, mid + side, Vector3.UP, c.lightened(0.08), "solid")
+		k._tri(pos, mid + side, mid - side, Vector3.UP, c, "solid"); k._tri(mid + side, tip, mid - side, Vector3.UP, c, "solid")
 ## Two or three courses of sandbags between two ground points.
 func sandbags(a: Vector3, b: Vector3, courses := 3, col := Color("6f7378")) -> void:
 	var L := a.distance_to(b); var n := maxi(1, int(L / 0.95)); var yaw := atan2(-(b - a).z, (b - a).x)
@@ -268,8 +285,7 @@ func smoke(pos: Vector3, height := 30.0, width := 2.0, col := Color(0.09, 0.1, 0
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	q.material = m; gp.draw_pass_1 = q; gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gp.visibility_aabb = AABB(Vector3(-15, -2, -15), Vector3(40, height * 1.4, 40)); k.root.add_child(gp)
 func fire(pos: Vector3, s := 1.0, lit := true) -> void:
-	for i in 4: k.cyl(pos + polar(0.35 * s, TAU * i / 4.0, 0.4 * s), 0.28 * s, rf(0.8, 1.5) * s, [Color("d8541c"), Color("f08a2c")][i % 2], {"sides": 5, "top_radius": 0.02, "mat": "glow", "collide": false, "roll": rf(-0.2, 0.2)})
-	if lit: k.light(pos + Vector3.UP * 1.2 * s, Color("ff7a33"), 11.0 * s, 2.2)
+	k.fire(pos + Vector3.UP * 0.15, s, lit)
 func crates(pos: Vector3, col: Color, n := 3, s := 1.3) -> void:
 	var yaw := rf(0, TAU)
 	for i in n:
@@ -283,8 +299,8 @@ func barrel(pos: Vector3, col: Color, r := 0.5, h := 1.3) -> void:
 	var c := vary(col); k.cyl(pos + Vector3.UP * h / 2, r, h, c, {"sides": 8, "top": c.lightened(0.15)})
 	k.cyl(pos + Vector3.UP * h * 0.7, r * 1.08, 0.1, c.darkened(0.35), {"collide": false})
 func lamp(pos: Vector3, h: float, pole: Color, glow: Color, radius := 13.0, energy := 1.8) -> void:
-	k.cyl(pos + Vector3.UP * h / 2, 0.12, h, pole, {"sides": 5}); k.box(pos + Vector3.UP * (h + 0.3), Vector3(0.5, 0.6, 0.5), glow, {"mat": "glow", "collide": false})
-	k.box(pos + Vector3.UP * (h + 0.7), Vector3(0.8, 0.16, 0.8), pole, {"collide": false})
+	k.cyl(pos + Vector3.UP * h / 2, 0.12, h, pole, {"sides": 5}); k.box(pos + Vector3.UP * (h + 0.38), Vector3(0.3, 0.42, 0.3), glow, {"mat": "glow", "collide": false})
+	k.box(pos + Vector3.UP * (h + 0.1), Vector3(0.5, 0.12, 0.5), pole, {"collide": false}); k.box(pos + Vector3.UP * (h + 0.7), Vector3(0.7, 0.16, 0.7), pole, {"collide": false})
 	if radius > 0.0: k.light(pos + Vector3.UP * (h - 0.4), glow, radius, energy)
 ## Grass or reed tuft from single triangles; no collision.
 func tuft(pos: Vector3, h: float, w: float, col: Color, blades := 3, mat := "solid") -> void:

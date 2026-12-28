@@ -12,6 +12,7 @@ const LINKS := [["sunken_orchard", "windmill_steppe"], ["sunken_orchard", "chora
 var owners := {}       # map id -> faction id or ""
 var targets: Array = []  # ids that can be picked
 var threatened := ""   # id under attack
+var friends: Array = []  # races on the player's side
 var selected := ""
 var interactive := true
 var show_names := true
@@ -53,6 +54,7 @@ func _draw() -> void:
 		var c := at(id); var col := _col(id); var live: bool = id in targets; var r := 19.0 + (3.0 if id == _hover and interactive else 0.0)
 		if id == threatened: draw_arc(c, 31 + sin(_t * 5) * 3, 0, TAU, 40, Kit.COAL.lerp(Kit.HOT, 0.5 + 0.5 * sin(_t * 5)), 4, true)
 		elif live and interactive: draw_arc(c, 29, _t * 0.6, _t * 0.6 + TAU * 0.8, 40, Color(Kit.CHALK, 0.9), 2.5, true)
+		if owners.get(id, "") in friends: draw_arc(c, 25, 0, TAU, 40, Color(Kit.CHALK, 0.55), 1.5, true)
 		if id == selected: draw_arc(c, 35, 0, TAU, 48, Kit.CHALK, 2, true)
 		draw_circle(c + Vector2(3, 6), r, Color(0, 0, 0, 0.45))
 		draw_colored_polygon(Kit.ngon(c + Vector2(0, 3), r, 10, 0.2), col.darkened(0.75)); draw_colored_polygon(Kit.ngon(c, r, 10, 0.2), col.darkened(0.55))

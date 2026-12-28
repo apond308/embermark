@@ -1,8 +1,8 @@
 extends RefCounted
 ## Choral Canyon (Ninefold): a winding salt canyon under wind-bored stone spires. Lanes: canyon floor, high west mesa, broken east shelf.
 const Lib := preload("res://scripts/maps/shared/lib_a.gd")
-const ROCK := Color("7d8696"); const ROCK_D := Color("4b5362"); const SALT := Color("d6dde6"); const VOID := Color("14171d"); const CONC := Color("969da3")
-const STEEL := Color("6f7a84"); const VIOLET := Color("b9a2ff"); const CRATE := Color("7c7a72")
+const ROCK := Color("b8607a"); const ROCK_D := Color("74375e"); const SALT := Color("f4cdb8"); const VOID := Color("1e1028"); const CONC := Color("c79a94")
+const STEEL := Color("5f6f9a"); const VIOLET := Color("d49bff"); const CRATE := Color("a87850")
 const W_RAMPS := [58.0, -10.0, -66.0]; const E_RAMPS := [66.0, 14.0, -58.0]; const E2_RAMPS := [36.0, -30.0]
 var kit; var l
 var sites := [[12.0, 96.0, 25.0, 34.0, 0.0], [-12.0, -96.0, 25.0, 34.0, 0.0], [0.0, 0.0, 15.0, 22.0, 2.6], [-62.0, -36.0, 10.0, 15.0, 10.0], [-58.0, 38.0, 10.0, 15.0, 10.0], [56.0, 34.0, 10.0, 14.0, 6.0], [50.0, -44.0, 11.0, 15.0, 12.0]]
@@ -38,8 +38,8 @@ func color(x: float, z: float, y: float, slope: float) -> Color:
 
 func build(k) -> void:
 	kit = k; l = Lib.new(k)
-	kit.env({"sky_top": Color("3c4560"), "sky_horizon": Color("a9b2c6"), "ground": Color("596072"), "fog_color": Color("98a2ba"), "fog_density": 0.0024,
-		"sun_dir": Vector3(-33, -58, 0), "sun_color": Color("e4e6f6"), "sun_energy": 1.35, "ambient": Color("8f98b4"), "ambient_energy": 0.55})
+	kit.env({"sky_top": Color("5a4aa8"), "sky_horizon": Color("ffb48a"), "ground": Color("8a4a68"), "fog_color": Color("eaa39a"), "fog_density": 0.0018,
+		"sun_dir": Vector3(-30, -58, 0), "sun_color": Color("ffd2a0"), "sun_energy": 1.65, "ambient": Color("a58ad0"), "ambient_energy": 0.6, "hills": Color("7a3a64"), "hill_tops": Color("d98a86")})
 	kit.ambience = "wind"; kit.kill_y = -15.0
 	kit.terrain(300.0, 150, height, color)
 	kit.bounds = AABB(Vector3(-112, -20, -124), Vector3(224, 120, 248))

@@ -8,7 +8,15 @@ const FAMILY := {
 	"concord": {"scale": [0, 2, 3, 5, 7, 9, 10], "beats": 4, "bpm": 82, "root": 40, "lead": "log", "pad": "reed", "bass": "low", "drum": "skin"},
 	"syndicate": {"scale": [0, 1, 3, 5, 7, 8, 10], "beats": 4, "bpm": 96, "root": 36, "lead": "plate", "pad": "bellows", "bass": "grind", "drum": "anvil"},
 	"choir": {"scale": [0, 2, 4, 6, 7, 9, 11], "beats": 5, "bpm": 76, "root": 41, "lead": "glass", "pad": "breath", "bass": "low", "drum": "stone"},
-	"tidebound": {"scale": [0, 2, 3, 5, 7, 8, 10], "beats": 6, "bpm": 108, "root": 38, "lead": "wire", "pad": "reed", "bass": "low", "drum": "hull"}}
+	"tidebound": {"scale": [0, 2, 3, 5, 7, 8, 10], "beats": 6, "bpm": 108, "root": 38, "lead": "wire", "pad": "reed", "bass": "low", "drum": "hull"},
+	"mycel": {"scale": [0, 2, 4, 7, 9], "beats": 6, "bpm": 84, "root": 41, "lead": "log", "pad": "breath", "bass": "low", "drum": "skin"},
+	"kiln": {"scale": [0, 1, 4, 5, 7, 8, 11], "beats": 4, "bpm": 88, "root": 35, "lead": "plate", "pad": "bellows", "bass": "grind", "drum": "stone"},
+	"aumer": {"scale": [0, 2, 4, 5, 7, 9, 10], "beats": 6, "bpm": 132, "root": 43, "lead": "wire", "pad": "reed", "bass": "low", "drum": "skin"},
+	"tarrow": {"scale": [0, 3, 5, 7, 10], "beats": 4, "bpm": 116, "root": 38, "lead": "wire", "pad": "bellows", "bass": "low", "drum": "skin"},
+	"nhar": {"scale": [0, 1, 3, 6, 7, 10], "beats": 5, "bpm": 70, "root": 37, "lead": "glass", "pad": "breath", "bass": "low", "drum": "stone"},
+	"curate": {"scale": [0, 2, 4, 6, 8, 10], "beats": 4, "bpm": 120, "root": 40, "lead": "plate", "pad": "reed", "bass": "low", "drum": "hull"},
+	"thulen": {"scale": [0, 2, 3, 5, 7, 8, 10], "beats": 4, "bpm": 72, "root": 33, "lead": "log", "pad": "bellows", "bass": "low", "drum": "anvil"},
+	"vask": {"scale": [0, 1, 4, 5, 7, 8, 10], "beats": 4, "bpm": 126, "root": 36, "lead": "plate", "pad": "breath", "bass": "grind", "drum": "anvil"}}
 const BARS := 8
 const TAIL := 2.5
 

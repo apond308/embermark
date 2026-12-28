@@ -32,6 +32,19 @@ func _ready() -> void:
 				var e := r[r.size() - 1]
 				if r.size() < 2 or e.distance_to(q.pos) > 3.0: print("   FOOT cannot reach %s from %s: ends %.1f m short at %s" % [q.id, p.id, e.distance_to(q.pos), e.round()])
 				elif r.size() == 2 and r[1] == q.pos: print("   FOOT straight fallback %s -> %s" % [p.id, q.id])
+		var base := [null, null]       # walking distance to every post from each side's first post: shows lopsided maps
+		for p in fm.kit.posts:
+			if p.team in [0, 1] and base[p.team] == null: base[p.team] = p.pos
+		if base[0] != null and base[1] != null:
+			var near := [0, 0]; var line := "   walk A/B"
+			for q in fm.kit.posts:
+				var w := [0.0, 0.0]
+				for t in 2:
+					if q.pos == base[t]: continue
+					var r: PackedVector3Array = nav.path(base[t], q.pos)
+					for i in range(1, r.size()): w[t] += r[i].distance_to(r[i - 1]) + maxf(0.0, r[i].y - r[i - 1].y)
+				near[0 if w[0] < w[1] else 1] += 1; line += "  %s %d/%d" % [q.id, w[0], w[1]]
+			print(line, "   nearer to A:", near[0], " B:", near[1])
 		print("   path avg %.0f us, closest avg %.0f us" % [float(us) / maxi(n, 1), float(cl) / maxi(n, 1)])
 		if nav.hull_ready():
 			for v in fm.kit.vehicle_pads:

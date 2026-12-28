@@ -1,9 +1,9 @@
 extends RefCounted
 ## Kiteharbour (Aumery): shelled cliffside port in sleet. Four stepped streets, roofs level with the street above, torn cargo kites overhead.
 const Lib := preload("res://scripts/maps/shared/lib_a.gd")
-const WALL := [Color("a3a8aa"), Color("8d9599"), Color("9a9790"), Color("7d868c")]
-const ROOF := Color("5c666d"); const PAVE := Color("7b8285"); const PAVE_D := Color("585f64"); const WOOD := Color("7a736a"); const WOOD_D := Color("4c4a48")
-const STEEL := Color("6d7981"); const CLIFF := Color("626b72"); const SNOW := Color("dce4e9"); const CLOTH := [Color("c06a4c"), Color("8fa6b2"), Color("b3aa90"), Color("6d8088")]
+const WALL := [Color("f0d8a8"), Color("e8b48a"), Color("f6ead0"), Color("d98a62")]
+const ROOF := Color("c2562f"); const PAVE := Color("c9ab7e"); const PAVE_D := Color("94734f"); const WOOD := Color("9a6a3e"); const WOOD_D := Color("5c3b24")
+const STEEL := Color("2f8f92"); const CLIFF := Color("b5835a"); const SNOW := Color("f6ead0"); const CLOTH := [Color("e0452c"), Color("1f8fb0"), Color("f5b82e"), Color("3fa05a")]
 # street levels: quay 2, market 7, high 12, crown 17. Risers sit at these z lines.
 const RISERS := [30.0, 0.0, -30.0]; const LV := [2.0, 7.0, 12.0, 17.0]
 const RAMPS := [[-42.0, 8.0, 48.0], [-52.0, -20.0, 30.0], [-36.0, 14.0, 52.0]]
@@ -28,17 +28,17 @@ func color(x: float, z: float, y: float, slope: float) -> Color:
 
 func build(k) -> void:
 	kit = k; l = Lib.new(k)
-	kit.env({"sky_top": Color("39444e"), "sky_horizon": Color("9ba9b2"), "ground": Color("4c565d"), "fog_color": Color("8a99a3"), "fog_density": 0.0055,
-		"sun_dir": Vector3(-46, 24, 0), "sun_color": Color("dbe6ee"), "sun_energy": 1.15, "ambient": Color("8fa3b2"), "ambient_energy": 0.62})
+	kit.env({"sky_top": Color("3a9ad8"), "sky_horizon": Color("fbe3b4"), "ground": Color("b08a5a"), "fog_color": Color("f0d9b4"), "fog_density": 0.0022,
+		"sun_dir": Vector3(-42, 24, 0), "sun_color": Color("ffe6b0"), "sun_energy": 1.7, "ambient": Color("a8c8d8"), "ambient_energy": 0.6, "hills": Color("9a7350"), "hill_tops": Color("c9a878")})
 	kit.ambience = "sea"; kit.kill_y = -2.5
 	kit.terrain(204.0, 136, height, color)
 	kit.bounds = AABB(Vector3(-82, -20, -66), Vector3(164, 100, 132))
-	kit.water(0.4, 620.0, Color(0.14, 0.2, 0.23, 0.94))
-	kit.post("net", "Net Loft", Vector3(-66, 7, 14), 0)
+	kit.water(0.4, 620.0, Color(0.06, 0.45, 0.62, 0.92))
+	kit.post("net", "Silk Loft", Vector3(-66, 7, 14), 0)
 	kit.post("winch", "Winch House", Vector3(66, 12, -15), 1)
-	kit.post("mast", "Kite Mast", Vector3(3, 12, -12), -1)
-	kit.post("fish", "Fish Quay", Vector3(-18, 2, 44), -1)
-	kit.post("dry", "Drydock", Vector3(36, 2, 45), -1)
+	kit.post("mast", "Kite Mast", Vector3(-5, 12, -12), -1)
+	kit.post("fish", "Market Stair", Vector3(-18, 2, 44), -1)
+	kit.post("dry", "Glider Yard", Vector3(36, 2, 45), -1)
 	kit.post("bell", "Bell Yard", Vector3(-20, 17, -46), -1)
 	kit.post("rope", "Rope Walk", Vector3(34, 17, -46), -1)
 	kit.turret(Vector3(-60, 7, 24), -PI / 2, 0); kit.turret(Vector3(60, 12, -5), PI / 2, 1)
@@ -103,7 +103,7 @@ func _houses() -> void:
 
 ## Landmark: the Kite Mast. A riveted lattice tower with wheel, yards and tether lines to every roof.
 func _mast() -> void:
-	var o := Vector3(3, 12, -19.5)
+	var o := Vector3(-5, 12, -19.5)
 	for s: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			l.beam(o + Vector3(s * 4.2, 0, z * 3.4), o + Vector3(s * 0.9, 38, z * 0.9), 0.7, 0.7, STEEL); kit.box(o + Vector3(s * 4.2, 0.6, z * 3.4), Vector3(1.8, 1.6, 1.8), WALL[1])
@@ -116,7 +116,7 @@ func _mast() -> void:
 		var a := TAU * i / 6 + 0.2; var d := Vector3(cos(a), 0, sin(a)); l.beam(o + Vector3(0, 36, 0) + d, o + Vector3(0, 37.5, 0) + d * 11, 0.3, 0.3, WOOD_D, {"collide": false}); kit.box(o + Vector3(0, 34.8, 0) + d * 8, Vector3(0.08, 4.0, 4.4), CLOTH[i % 4], {"yaw": -a + PI / 2, "roll": l.rnd(-0.2, 0.2), "taper": 0.6, "collide": false})
 	kit.cyl(o + Vector3(0, 1.7, 0), 1.8, 3.0, STEEL.darkened(0.15), {"sides": 12, "roll": PI / 2}); for s: float in [-1.0, 1.0]: kit.cyl(o + Vector3(s * 1.7, 1.9, 0), 2.3, 0.3, STEEL, {"sides": 14, "roll": PI / 2, "collide": false})
 	l.keep(o.x, o.z, 7); kit.light(o + Vector3(0, 6, 6), Lib.LAMP, 16, 1.6)
-	for p: Vector3 in [Vector3(-7, 12, -8), Vector3(13, 12, -8)]: l.sandbags(p, 0.3 * signf(p.x), 4.6)
+	for p: Vector3 in [Vector3(-15, 12, -8), Vector3(5, 12, -8)]: l.sandbags(p, 0.3 * signf(p.x), 4.6)
 
 func kite(p: Vector3, yaw: float, s: float, c: Color, tether: Vector3, cargo: bool) -> void: # triple-vane cargo kite, torn
 	var b := Basis.from_euler(Vector3(0.45, yaw, l.rnd(-0.25, 0.25))); var e := b.get_euler(); var o := {"pitch": e.x, "yaw": e.y, "roll": e.z, "collide": false}
@@ -126,7 +126,7 @@ func kite(p: Vector3, yaw: float, s: float, c: Color, tether: Vector3, cargo: bo
 	for j in 4: kit.box(p + b * Vector3(-0.3 * j, -0.3 * j, 4.2 + j * 1.1) * s, Vector3(0.5, 0.05, 0.7) * s, CLOTH[j % 4], o)
 	if cargo: l.beam(p, p - Vector3(0, 4.6, 0), 0.07, 0.07, WOOD_D, {"collide": false}); kit.box(p - Vector3(0, 5.4, 0), Vector3(1.7, 1.5, 1.7), WOOD, {"yaw": yaw, "collide": false})
 func _kites() -> void:
-	var top := Vector3(3, 50, -19.5)
+	var top := Vector3(-5, 50, -19.5)
 	for i in 15:
 		var a: float = TAU * i / 15 + l.rnd(-0.15, 0.15); var r: float = l.rnd(20, 58); var p := Vector3(3 + cos(a) * r * 1.15, l.rnd(31, 52), -10 + sin(a) * r * 0.85)
 		kite(p, l.rnd(-0.5, 0.5), l.rnd(0.9, 1.6), CLOTH[i % 4], top if i % 2 else Vector3(clampf(p.x * 1.1, -74, 74), height(clampf(p.x * 1.1, -74, 74), clampf(p.z + 12, -56, 54)) + 1, clampf(p.z + 12, -56, 54)), i % 3 == 0)

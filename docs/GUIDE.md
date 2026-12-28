@@ -5,13 +5,15 @@
 Each side starts with a pool of **tickets** (150 by default). You win when the enemy runs out.
 
 - Every respawn after a death costs that side 1 ticket.
-- Holding **more than half the posts** drains 1 enemy ticket every 4 seconds.
+- Holding **more than half the posts** drains 1 enemy ticket every 4 seconds. If you are clearly behind on tickets it drains one every
+  2 seconds, and if you are clearly ahead only every 6, so a losing side can still turn a battle by taking ground.
 - A side with no posts and no living soldiers loses after 15 seconds.
 
 ## Command posts
 
-Stand near a post to take it. An enemy post must first be neutralised (10 seconds), then captured (another 10). More soldiers make it
-faster, up to four times the speed. If both sides are present, progress stops. You can deploy at any post your side holds.
+Stand near a post to take it. An enemy post must first be neutralised (8 seconds), then captured (another 8). More soldiers make it
+faster, up to four times the speed. If both sides are present, progress stops, unless one side outnumbers the other at least two to one:
+then it still pushes through, more slowly. You can deploy at any post your side holds, except one that is under attack while you hold others.
 
 ## Soldier roles
 
@@ -47,10 +49,21 @@ Empty vehicles can be taken by either side. A destroyed vehicle returns to its p
 
 You have 8 seconds to return before you die.
 
+## Races
+
+Every world has a native race with a trait of its own. Instant Action starts you as the natives of the world you pick; choose any other race
+with the badges. The Codex tells each race's story. All traits are listed in [CONTENT.md](CONTENT.md).
+
 ## Campaign
 
-Pick a side and fight over twelve connected worlds. On each turn you attack one world that borders yours, then the enemy makes its move. If
-it attacks a world you hold, defend it yourself or trust the garrison to luck. You win by taking every enemy world.
+Lead one of twelve races. Everyone starts on their home world. Each turn you attack one world that borders your side, or hold for 1 extra
+supply. Then the other races invade each other, and sometimes you.
+
+- **Winning:** you and your allies hold 8 of the 12 worlds. You lose if you hold none, or if a rival league reaches 8 first.
+- **Pacts:** pick any world to offer its race a pact for 2 supply. You can have two allies. They never attack you, and about a third of the
+  soldiers on your side of a battle are theirs. Races already in a league are harder to win over.
+- **Invasions:** when your world or an ally's is attacked, fight for it yourself or leave it to them and take the odds shown.
+- **Home soil:** a race defending or retaking its own home world gets 20 extra tickets.
 
 You earn supply each turn and can spend it on one bonus for the next battle:
 

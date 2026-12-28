@@ -2,12 +2,15 @@ extends Node3D
 ## A command post: an iron "ember brazier" whose flame and pennants burn in the owner's colour, ringed by ember stones that
 ## light up one by one as the post is neutralised (draining) and then taken (filling).
 ## Capture: NEUTRALISE_TIME to strip an owned post, then CAPTURE_TIME to claim it. More soldiers go faster, up to 4x.
+## With both sides in the ring nothing moves, unless one side has at least OUTNUMBER times as many soldiers: then it pushes slowly.
 
-const NEUTRALISE_TIME := 10.0
-const CAPTURE_TIME := 10.0
+const NEUTRALISE_TIME := 8.0
+const CAPTURE_TIME := 8.0
 const DECAY_TIME := 14.0
 const MAX_RATE := 4.0
 const RATE_PER_EXTRA := 0.6
+const OUTNUMBER := 2.0
+const CONTEST_RATE := 0.6       # speed of a push against outnumbered defenders
 const SCAN_INTERVAL := 0.1
 const HEIGHT_REACH := 5.0
 const STONES := 30
@@ -54,6 +57,10 @@ func _ready() -> void:
 	_strength = 1.0 if team >= 0 else 0.4
 	_refresh_visual(true)
 
+## True while enemies of the owner stand in the ring or have started to strip it. Nobody can deploy here until it is over.
+func under_attack() -> bool:
+	return team >= 0 and (not occupants[1 - team].is_empty() or (capturing_team == 1 - team and progress > 0.0))
+
 func is_neutralising() -> bool:
 	return team >= 0 and capturing_team >= 0 and progress > 0.0
 
@@ -72,13 +79,14 @@ func _step(dt: float) -> void:
 	var n1: int = occupants[1].size()
 	var was_contested := contested
 	var before := progress
-	contested = n0 > 0 and n1 > 0
+	contested = n0 > 0 and n1 > 0 and maxi(n0, n1) < mini(n0, n1) * OUTNUMBER
 	if not contested:
 		if n0 + n1 == 0:
 			_decay(dt / DECAY_TIME)
 		else:
-			var t := 0 if n0 > 0 else 1
-			_push(t, dt * minf(MAX_RATE, 1.0 + RATE_PER_EXTRA * (maxi(n0, n1) - 1)))
+			var t := 0 if n0 > n1 else 1
+			var spare := maxi(n0, n1) - mini(n0, n1)
+			_push(t, dt * minf(MAX_RATE, 1.0 + RATE_PER_EXTRA * (spare - 1)) * (CONTEST_RATE if n0 > 0 and n1 > 0 else 1.0))
 	_emit_t += dt
 	if contested != was_contested or (before != progress and (_emit_t >= 0.2 or progress <= 0.0)):
 		_emit_t = 0.0
@@ -139,7 +147,7 @@ func _refresh_visual(force: bool) -> void:
 	var flick := 1.0 + 0.10 * sin(Time.get_ticks_msec() * 0.011 + position.x) + 0.06 * sin(Time.get_ticks_msec() * 0.027 + position.z)
 	var s := _strength * (1.0 + _flare)
 	_flame.scale = Vector3(0.55 + 0.45 * s, (0.35 + 0.75 * s) * lerpf(1.0, flick, 0.5), 0.55 + 0.45 * s)
-	_light.light_energy = 2.2 * s * flick
+	_light.light_energy = 1.1 * s * flick
 	if force or absf(_color.r - _shown_color.r) + absf(_color.g - _shown_color.g) + absf(_color.b - _shown_color.b) > 0.004:
 		_shown_color = _color
 		var linear := _color.srgb_to_linear()   # instance parameters reach the shader unconverted
@@ -361,7 +369,7 @@ static func _flame_mesh() -> Mesh:
 
 static func _stone_mesh() -> Mesh:
 	if _cache.has("stone_mesh"): return _cache.stone_mesh
-	var pm := PrismMesh.new(); pm.size = Vector3(0.34, 0.26, 0.16)
+	var pm := BoxMesh.new(); pm.size = Vector3(0.36, 0.05, 0.07)          # a low bar of light set in the ground
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -416,11 +424,26 @@ void vertex() {
 	float ph = TIME * 2.6 + NODE_POSITION_WORLD.x + VERTEX.x * 1.4 + VERTEX.z * 1.7;
 	VERTEX += NORMAL * f * (0.20 * sin(ph - f * 4.0) + 0.09 * sin(ph * 2.3 - f * 7.0));
 }
+float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 void fragment() {
+	// sooted canvas: stains run down it, the hem is shot through and frayed
+	vec2 c = vec2(UV.x, UV.y * 2.4);
+	float stain = vn(c * 5.0) * 0.55 + vn(c * 15.0) * 0.3 + vn(c * 43.0) * 0.15;
+	float run = vn(vec2(UV.x * 22.0, UV.y * 1.6));
+	float weave = 0.93 + 0.07 * sin(UV.x * 210.0) * sin(UV.y * 420.0);
 	float edge = step(UV.x, 0.09) + step(0.91, UV.x);
 	float bars = step(0.5, fract(UV.y * 9.0)) * step(0.42, UV.x) * step(UV.x, 0.58);
-	vec3 dark = tint.rgb * 0.28;
-	ALBEDO = mix(tint.rgb * 0.85, dark, clamp(edge + bars, 0.0, 1.0));
-	EMISSION = tint.rgb * 0.18;
-	ROUGHNESS = 0.95;
+	float grey = dot(tint.rgb, vec3(0.3, 0.59, 0.11));
+	vec3 dye = mix(vec3(grey), tint.rgb, 0.78);
+	vec3 col = mix(dye * 0.62, dye * 0.2, clamp(edge + bars, 0.0, 1.0));
+	col *= mix(0.42, 1.12, smoothstep(0.25, 0.7, stain)) * mix(0.62, 1.05, run) * weave;
+	ALBEDO = col;
+	EMISSION = col * 0.16;
+	ROUGHNESS = 0.97;
+	float frayed = vn(vec2(UV.x * 17.0, 3.0)) * 0.6 + vn(vec2(UV.x * 41.0, 9.0)) * 0.4;
+	float hole = smoothstep(0.74, 0.8, vn(c * 7.0 + 31.0)) * smoothstep(0.3, 0.6, UV.y);
+	ALPHA = (1.0 - hole) * step(UV.y, 0.86 + frayed * 0.16);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }"

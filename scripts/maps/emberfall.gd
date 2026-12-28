@@ -2,13 +2,13 @@ extends RefCounted
 ## Emberfall: siege of the last wall on a caldera rim. Attackers camp on the south ash plain, defenders hold the north keep (+14).
 ## Lanes: west postern and vault, the breach and causeway (middle), the collapsed wall and lava-lake overlook (east).
 const Parts := preload("res://scripts/maps/kit_parts.gd")
-const ROCK := Color("3a3c41")
-const ASH := Color("7b7f83")
-const ASH_D := Color("4a4c50")
-const WALL := Color("565b61")
-const WALL_D := Color("3d4146")
-const STEEL := Color("4b5157")
-const EMBER := Color("d8541c")
+const ROCK := Color("3a2024")
+const ASH := Color("8a7c78")
+const ASH_D := Color("48383a")
+const WALL := Color("6c6068")
+const WALL_D := Color("443c46")
+const STEEL := Color("50424a")
+const EMBER := Color("ff5a1c")
 const LAVA_Y := -4.2
 var k
 var p: Parts
@@ -37,7 +37,7 @@ func _c(x: float, z: float, y: float, slope: float) -> Color:
 
 func build(kit) -> void:
 	k = kit; p = Parts.new(kit)
-	kit.env({"sky_top": Color("2d333b"), "sky_horizon": Color("6a727b"), "fog_color": Color("5a626b"), "fog_density": 0.0034, "sun_dir": Vector3(-36, 28, 0), "sun_color": Color("c9d4e0"), "sun_energy": 1.35, "ambient": Color("76838f"), "ambient_energy": 0.7})
+	kit.env({"sky_top": Color("38101c"), "sky_horizon": Color("c85a34"), "fog_color": Color("7a4a4c"), "fog_density": 0.0015, "sun_dir": Vector3(-28, 28, 0), "sun_color": Color("ffd0a8"), "sun_energy": 1.55, "ambient": Color("7c7890"), "ambient_energy": 0.7, "hills": Color("2a1218"), "hill_tops": Color("6a2820")})
 	kit.ambience = "wind"; kit.kill_y = -6.5
 	p.road(Vector3(0, 0, 84), Vector3(0, 0.6, 40), 4.6); p.road(Vector3(0, 0.6, 40), Vector3(0, 3, 8), 5.0, 3.0); p.road(Vector3(0, 3, 8), Vector3(0, 3, -24), 5.0); p.road(Vector3(0, 3, -24), Vector3(18, 9, -46), 4.4); p.road(Vector3(18, 9, -46), Vector3(21, 9, -58), 4.4); p.road(Vector3(21, 9, -58), Vector3(5, 14, -81), 4.4)
 	p.road(Vector3(-4, 0, 82), Vector3(-52, 0, 58), 4.0); p.road(Vector3(-52, 0, 58), Vector3(-60, 0.5, 36), 4.0); p.road(Vector3(-60, 0.5, 36), Vector3(-60, 3, 8), 4.0, 3.0); p.road(Vector3(-60, 3, 8), Vector3(-60, 3, -28), 4.0); p.road(Vector3(-60, 3, -28), Vector3(-39, 9, -48), 4.0); p.road(Vector3(-39, 9, -48), Vector3(-39, 14, -76), 4.0)

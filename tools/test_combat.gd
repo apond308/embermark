@@ -107,7 +107,7 @@ func logic() -> void:
 	shoot(a, "thorn_mortar", c.center_of(v) + Vector3.UP * 1.2); await ticks(60)
 	ok(absf((1400.0 - v.hp) - (90 + 55) * 3.0) < 2.0, "mortar on hull -> %.0f (expected 435)" % (1400.0 - v.hp))
 	var h0: float = v.hp; shoot(a, "amber_repeater", c.center_of(v)); await ticks(20)
-	ok(absf(h0 - v.hp - 17 * 0.25) < 0.1, "rifle on hull -> %.2f" % (h0 - v.hp))
+	ok(absf(h0 - v.hp - Data.WEAPONS.amber_repeater.damage * 0.25) < 0.1, "rifle on hull -> %.2f" % (h0 - v.hp))
 	# owner takes half, walls stop blasts
 	await reset()
 	a = unit("con_warden", 0, o); e = unit("fer_driller", 1, o + Vector3(1, 0, 0)); await ticks(8); a.hp = 1000.0; e.hp = 1000.0

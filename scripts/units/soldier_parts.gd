@@ -19,17 +19,17 @@ const BONEMARK := Color("c9b27a")
 const SUIT := Color("4c525a"); const SOOT := Color("2b2d32"); const ORG := Color("6c7178"); const HAZ := Color("817e72"); const STL := Color("8b9199"); const RUST := Color("5f4a40")
 const RUSTMARK := Color("b8552b"); const SLAG := Color("ff7a24"); const LAMP := Color("ffe9c4")
 const VIO := Color("5d5f80"); const PNK := Color("b48cff"); const IND := Color("2c2d42"); const LIL := Color("8d90ad"); const ICE := Color("9fb4d8")
-const COP := Color("66756a"); const COPD := Color("465249"); const BRASS := Color("8d8a76"); const CANV := Color("454d50"); const CANVD := Color("2b3134"); const TEAL := Color("4b7f7c")
+const COP := Color("77716a"); const COPD := Color("4d4a4a"); const BRASS := Color("a8905c"); const CANV := Color("454d50"); const CANVD := Color("2b3134"); const TEAL := Color("4b7f7c")
 const CORAL := Color("8a6c62"); const GLOW_T := Color("8ff0e2"); const RUB := Color("262c30"); const KELP := Color("3b4a42"); const ROPE := Color("8d8a7c")
 ## Per faction: colour saturation, brightness, rime, head size (a helmeted head is about 1/7 of the height)
-const TONE := {"concord": [0.7, 1.0, 0.6, 0.84], "syndicate": [0.75, 1.0, 0.0, 0.88], "choir": [0.55, 0.72, 0.0, 1.0], "tidebound": [0.62, 0.95, 0.0, 0.88]}
+const TONE := {"concord": [0.7, 1.0, 0.6, 0.84], "syndicate": [0.75, 1.0, 0.0, 0.88], "choir": [0.55, 0.72, 0.0, 1.0]}
 
 static var _cache := {}
 var g = Geo.new()
 var rig := {}
 
 static func get_build(id: String) -> Dictionary:
-	if not _cache.has(id): _cache[id] = new()._make(id)
+	if not _cache.has(id): _cache[id] = (new() if Data.unit_def(id).faction in ["concord", "syndicate", "choir"] else load("res://scripts/units/race_parts.gd").new())._make(id)
 	return _cache[id]
 
 func _make(id: String) -> Dictionary:
@@ -38,9 +38,9 @@ func _make(id: String) -> Dictionary:
 		"neck": Vector3(0, 0.42, 0), "ua": 0.28, "fa": 0.27, "k": 1.0, "lean": 0.0, "aux": {}, "style": "", "height": def.height}
 	for b in [UAL, FAL, UAR, FAR, W0, W1]:
 		g.view_bones[b] = true
-	var tone: Array = TONE[def.faction]
+	var tone: Array = TONE.get(def.faction, [0.9, 1.0, 0.0, 0.95])
 	g.sat = tone[0]; g.mul = tone[1]; g.frost = tone[2]; g.head_k = tone[3] if not id in ["hero_marrow", "hero_oldnine"] else 1.0
-	call(id)
+	_shape(id, def)
 	g.frost = 0.0
 	var infos := []; var i := 0
 	for w: String in def.weapons:
@@ -49,6 +49,8 @@ func _make(id: String) -> Dictionary:
 		if rig.aux[a].parent == W0: g.view_bones[a] = true
 	return {"body": g.finish(0), "view": g.finish(1), "rig": rig, "weapons": infos, "tris": g.tris()}
 
+## race_parts.gd overrides this for races built from a shared body plan.
+func _shape(id: String, _def: Dictionary) -> void: call(id)
 func _v(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 func _ua(s: int) -> int: return UAL if s < 0 else UAR
 func _fa(s: int) -> int: return FAL if s < 0 else FAR
@@ -659,263 +661,16 @@ func hero_monolith() -> void:
 		g.on(_fa(s), CRYSTAL, 0.05); g.box(_v(0, -0.42, 0), _v(0.4, 0.5, 0.38), st.lightened(0.1), _v(PI, 0, 0), Vector2(0.7, 0.7)); g.on(_fa(s), CRYSTAL, 0.9); g.box(_v(0, -0.36, 0), _v(0.36, 0.03, 0.35), PNK)
 		g.on(_th(s), CRYSTAL, 0.2); g.shard(_v(0, -0.32, 0.12), _v(0, -0.05, 0.12), 0.05, VIO, 4)
 
-# ================================================================== TIDEBOUND: copper diving rigs, portholes, coral, teal
-
-func _tid_limbs(b := 1.0, canv := CANV, met := COP) -> void:
-	var ua: float = rig.ua; var fa: float = rig.fa; var th: float = rig.thigh; var sh: float = rig.shin
-	for s: int in [-1, 1]:
-		g.on(_ua(s), CLOTH); g.cyl(_v(0, 0.04, 0), _v(0, -ua * 0.5, 0), 0.072 * b, 0.086 * b, canv, 8); g.cyl(_v(0, -ua * 0.5, 0), _v(0, -ua, 0), 0.086 * b, 0.06 * b, canv, 8)
-		g.on(_fa(s), CLOTH); g.cyl(_v(0, 0.03, 0), _v(0, -fa * 0.45, 0), 0.068 * b, 0.078 * b, canv.darkened(0.08), 8)
-		g.on(_fa(s), METAL); g.cyl(_v(0, -fa * 0.4, 0), _v(0, -fa + 0.05, 0), 0.07 * b, 0.058 * b, met, 9); g.ring(_v(0, -fa * 0.42, 0), Vector3.UP, 0.07 * b, 0.014, BRASS, 10, 4)
-		g.on(_fa(s), CLOTH); g.blob(_v(0, -fa, 0), _v(0.05, 0.062, 0.056) * b, CANVD, 7, 4)
-		g.on(_th(s), CLOTH); g.cyl(_v(0, 0.06, 0), _v(0, -th * 0.5, 0), 0.1 * b, 0.11 * b, canv, 8); g.cyl(_v(0, -th * 0.5, 0), _v(0, -th, 0), 0.11 * b, 0.075 * b, canv, 8)
-		g.on(_sh(s), METAL); g.blob(_v(0, 0, -0.03 * b), _v(0.078, 0.08, 0.07) * b, met, 9, 5)
-		g.on(_sh(s), CLOTH); g.cyl(_v(0, 0.0, 0), _v(0, -sh * 0.55, 0), 0.075 * b, 0.088 * b, canv.darkened(0.08), 8)
-		g.on(_sh(s), METAL); g.cyl(_v(0, -sh * 0.5, 0), _v(0, -sh, 0), 0.085 * b, 0.075 * b, met.darkened(0.12), 9)
-		g.on(_ft(s), METAL); g.blob(_v(0, -0.05, -0.06), _v(0.082 * b, 0.085, 0.165 * b), met, 9, 5, false, Vector3.ZERO, 0, 0.62); g.box(_v(0, -0.08, -0.055), _v(0.165 * b, 0.04, 0.33 * b), Color("6a6e70"))
-
-func _tid_torso(b := 1.0, canv := CANV, met := COP) -> void:
-	g.on(HIPS, CLOTH); g.cyl(_v(0, -0.12, 0), _v(0, 0.17, 0), 0.165 * b, 0.155 * b, canv.darkened(0.1), 9, false, 0.82)
-	g.on(HIPS, CLOTH)
-	g.ring(_v(0, 0.08, 0), Vector3.UP, 0.158 * b, 0.026, CANVD, 12, 4)
-	g.on(HIPS, METAL)
-	for i in 5:
-		var a := PI + (i - 2) * 0.55
-		g.box(_v(sin(a) * 0.178 * b, 0.06, cos(a) * 0.15 * b), _v(0.06, 0.085, 0.04), Color("6a6e70"), _v(0, a, 0))
-	g.on(CHEST, CLOTH); g.cyl(_v(0, -0.02, 0), _v(0, 0.24, 0), 0.155 * b, 0.19 * b, canv, 10, false, 0.8)
-	# corselet with bolted collar
-	g.on(CHEST, METAL); g.blob(_v(0, 0.24, 0), _v(0.225 * b, 0.17, 0.18 * b), met, 11, 5, false, Vector3.ZERO, 0, 0.55); g.ring(_v(0, 0.235, 0), Vector3.UP, 0.2 * b, 0.02, BRASS, 14, 4)
-	g.ring(_v(0, 0.39, 0), Vector3.UP, 0.12 * b, 0.026, BRASS, 12, 5)
-
+# ================================================================== shared helpers for weapons
 func _port(bone: int, c: Vector3, dir: Vector3, r: float, em := 1.1, col := GLOW_T) -> void:
 	var d := dir.normalized(); g.on(bone, METAL); g.ring(c, d, r, r * 0.24, BRASS, 12, 5)
 	g.on(bone, GLOSS, em); g.cyl(c - d * r * 0.2, c + d * r * 0.12, r * 0.95, r * 0.8, col, 12)
-
-func _coral(bone: int, base: Vector3, up: Vector3, h: float, col := CORAL, seed_ := 0) -> void:
-	g.on(bone, BARK, 0.12)
-	for k in 6:
-		var a := k * 2.1 + seed_; var d := (up + _v(cos(a), 0.0, sin(a)) * (0.35 + 0.16 * (k % 4))).normalized(); var m := base + d * h * 0.55
-		g.cyl(base, m, h * 0.13, h * 0.09, col, 5); var t := m + (d + _v(sin(a) * 0.6, 0.5, cos(a) * 0.6)).normalized() * h * 0.45
-		g.cyl(m, t, h * 0.09, h * 0.06, col.lightened(0.12), 5); g.blob(t, Vector3.ONE * h * 0.085, col.lightened(0.3), 5, 3)
-
-func tid_harpooner() -> void:
-	_tid_limbs(); _tid_torso()
-	g.on(HEAD, METAL); g.blob(_v(0, 0.125, 0), Vector3.ONE * 0.158, COP, 12, 8); g.ring(_v(0, 0.125, 0), Vector3.RIGHT, 0.158, 0.012, BRASS, 16, 4)
-	_port(HEAD, _v(0, 0.125, -0.145), Vector3.FORWARD, 0.082)
-	for s: int in [-1, 1]:
-		_port(HEAD, _v(0.146 * s, 0.14, -0.02), _v(s, 0.1, 0), 0.046, 0.7)
-	g.on(HEAD, METAL); g.cyl(_v(0, 0.27, 0), _v(0, 0.32, 0), 0.036, 0.028, BRASS, 8)
-	_coral(UAL, _v(-0.05, 0.07, 0.02), _v(-0.9, 0.7, 0.2), 0.27); g.on(UAL, METAL, 0, 0.0); g.blob(_v(-0.01, 0.01, 0), _v(0.105, 0.1, 0.11), COP, 9, 4, false, Vector3.ZERO, 0, 0.6)
-	g.on(UAR, METAL, 0, 0.85); g.blob(_v(0.01, 0.01, 0), _v(0.115, 0.105, 0.12), TEAL, 9, 4, false, Vector3.ZERO, 0, 0.6)
-	g.on(CHEST, METAL); g.cyl(_v(0, 0.02, 0.2), _v(0, 0.3, 0.2), 0.085, 0.085, COPD, 9); g.blob(_v(0, 0.3, 0.2), _v(0.085, 0.06, 0.085), COPD, 9, 4); g.on(CHEST, CLOTH); g.tube([_v(0, 0.35, 0.2), _v(0.1, 0.44, 0.19), _v(0.11, 0.5, 0.12)], 0.024, 0.024, CANVD, 6)
-	g.on(CHEST, CLOTH)
-	for k in 3:
-		g.ring(_v(-0.02, 0.1 + 0.02 * k, 0.0), _v(0.5, 1, 0.1), 0.21, 0.013, ROPE, 14, 3)
-	g.on(HIPS, METAL)
-	for k in 3:
-		g.cyl(_v(-0.17, 0.08 - k * 0.005, -0.05 + k * 0.05), _v(-0.21, -0.3, -0.03 + k * 0.05), 0.01, 0.01, STL, 4)
-		g.cyl(_v(-0.21, -0.3, -0.03 + k * 0.05), _v(-0.217, -0.38, -0.03 + k * 0.05), 0.025, 0.0, STL.lightened(0.2), 4, true)
-
-func tid_depthcharger() -> void:
-	rig.merge({"sh": _v(0.29, 0.33, 0), "neck": _v(0, 0.38, -0.02)}, true)
-	_tid_limbs(1.2, Color("5c6a5e"), COPD.lightened(0.1)); _tid_torso(1.24, Color("5c6a5e"), COPD.lightened(0.1))
-	# wide drum helmet lying on its side, two round lights
-	g.on(HEAD, METAL)
-	g.cyl(_v(-0.2, 0.12, 0), _v(0.2, 0.12, 0), 0.14, 0.14, COP, 12)
-	for x: float in [-0.2, -0.07, 0.07, 0.2]:
-		g.ring(_v(x, 0.12, 0), Vector3.RIGHT, 0.14, 0.015, BRASS, 12, 4)
-	for s: int in [-1, 1]:
-		_port(HEAD, _v(0.1 * s, 0.13, -0.135), Vector3.FORWARD, 0.054, 1.3)
-		g.on(HEAD, METAL)
-		g.blob(_v(0.2 * s, 0.12, 0), _v(0.05, 0.12, 0.12), COP, 9, 4)
-	# rack of charges
-	g.on(CHEST, METAL); g.box(_v(0, 0.16, 0.23), _v(0.5, 0.05, 0.22), CANVD); g.box(_v(0, 0.36, 0.2), _v(0.5, 0.04, 0.1), CANVD)
-	for k in 3:
-		var x := (k - 1) * 0.19; g.on(CHEST, PAINT, 0, 0.75 if k == 1 else 0.0); g.cyl(_v(x, 0.1, 0.29), _v(x, 0.5, 0.29), 0.088, 0.088, TEAL.darkened(0.25) if k != 1 else TEAL, 9)
-		g.on(CHEST, METAL); g.ring(_v(x, 0.2, 0.29), Vector3.UP, 0.09, 0.012, BRASS, 10, 3); g.ring(_v(x, 0.41, 0.29), Vector3.UP, 0.09, 0.012, BRASS, 10, 3); g.on(CHEST, GLOSS, 1.8); g.cyl(_v(x, 0.5, 0.29), _v(x, 0.53, 0.29), 0.028, 0.022, CORAL, 7)
-	for s: int in [-1, 1]:
-		g.on(_ua(s), METAL)
-		g.blob(_v(0.02 * s, 0.01, 0), _v(0.14, 0.13, 0.15), COPD.lightened(0.05), 9, 4, false, Vector3.ZERO, 0, 0.6)
-		g.ring(_v(0.02 * s, -0.02, 0), Vector3.UP, 0.138, 0.016, BRASS, 12, 4)
-	for k in 5:
-		g.on(HIPS, BARK)
-		g.blob(_v(-0.12 + 0.06 * k, -0.08 - 0.02 * (k % 2), -0.17), Vector3.ONE * 0.025, Color("d8d2c0"), 5, 3, true)
-
-func tid_angler() -> void:
-	rig.merge({"hip": 0.96, "thigh": 0.45, "shin": 0.43, "sh": _v(0.19, 0.32, 0), "lean": 0.08}, true)
-	_tid_limbs(0.82, Color("37504c"), Color("5a665c")); _tid_torso(0.84, Color("37504c"), Color("5a665c"))
-	# tall narrow bell with a slot of small ports and a lure lamp on a bent rod
-	g.on(HEAD, METAL); g.cyl(_v(0, -0.03, 0), _v(0, 0.2, 0), 0.115, 0.105, Color("5a665c"), 10); g.blob(_v(0, 0.2, 0), _v(0.105, 0.11, 0.105), Color("5a665c"), 10, 5, false, Vector3.ZERO, 0, 0.5)
-	for k in 3:
-		_port(HEAD, _v(0, 0.04 + k * 0.078, -0.108), Vector3.FORWARD, 0.03 - 0.003 * k, 1.0)
-	g.on(HEAD, METAL); g.tube([_v(0, 0.29, 0.02), _v(0, 0.46, -0.02), _v(0, 0.52, -0.16), _v(0, 0.47, -0.31), _v(0, 0.4, -0.36)], 0.014, 0.007, BRASS, 5)
-	g.on(HEAD, GLOSS, 2.8); g.blob(_v(0, 0.365, -0.365), Vector3.ONE * 0.042, Color("ffd9a0"), 8, 6); g.on(HEAD, METAL); g.ring(_v(0, 0.4, -0.363), Vector3.UP, 0.026, 0.009, BRASS, 8, 3)
-	# kelp mantle
-	rig.aux[A2] = {"parent": CHEST, "at": _v(0, 0.38, 0.09), "anim": "cape"}
-	g.on(A2, LEAF)
-	for k in 9:
-		var x := (k - 4) * 0.055
-		g.leaf(_v(x, 0.03, 0.01 + 0.01 * (k % 2)), _v(x * 1.7, -0.72 - 0.13 * ((k * 3) % 4) * 0.5, 0.12 + 0.02 * (k % 3)), 0.1, [KELP, KELP.darkened(0.25), Color("4e5a50")][k % 3], Vector3.BACK, 0.45, 0.1)
-	for s: int in [-1, 1]:
-		g.on(_ua(s), LEAF, 0, 0.7)
-		for k in 3:
-			g.leaf(_v(0.0, 0.07, (k - 1) * 0.05), _v(0.1 * s, -0.26 - 0.03 * k, (k - 1) * 0.08), 0.085, KELP if k % 2 else TEAL.darkened(0.2), _v(s, 0.2, 0))
-	g.on(CHEST, METAL); g.ring(_v(0.1, 0.12, -0.16), Vector3.BACK, 0.05, 0.018, BRASS, 10, 4)
-
-func tid_bosun() -> void:
-	rig.merge({"sh": _v(0.25, 0.33, 0)}, true)
-	_tid_limbs(1.08, Color("5b6466"), COP); _tid_torso(1.08, Color("5b6466"), COP)
-	_port(CHEST, _v(0, 0.2, -0.17), _v(0, 0.12, -1), 0.095, 0.9)
-	# low dome with a wraparound band window and a pressure chimney
-	g.on(HEAD, METAL); g.blob(_v(0, 0.08, 0), _v(0.165, 0.175, 0.165), COP.lightened(0.06), 12, 6, false, Vector3.ZERO, 0, 0.62); g.on(HEAD, GLOSS, 1.0); g.cyl(_v(0, 0.065, -0.012), _v(0, 0.125, -0.012), 0.166, 0.163, GLOW_T, 12, false, 1.0, false)
-	g.on(HEAD, METAL)
-	g.ring(_v(0, 0.06, -0.006), Vector3.UP, 0.165, 0.016, BRASS, 14, 4)
-	g.ring(_v(0, 0.13, -0.006), Vector3.UP, 0.16, 0.014, BRASS, 14, 4)
-	for i in 5:
-		var a := PI + (i - 2) * 0.6
-		g.box(_v(sin(a) * 0.172, 0.095, cos(a) * 0.172 - 0.01), _v(0.018, 0.07, 0.018), BRASS, _v(0, a, 0))
-	g.cyl(_v(0.07, 0.2, 0.05), _v(0.07, 0.34, 0.06), 0.03, 0.03, COPD, 7); g.cyl(_v(0.07, 0.34, 0.06), _v(0.07, 0.37, 0.06), 0.045, 0.02, BRASS, 7)
-	# valve wheel and bellows pack
-	g.on(CHEST, METAL); g.cyl(_v(-0.11, 0.0, 0.22), _v(-0.11, 0.38, 0.22), 0.095, 0.095, COPD, 9); g.blob(_v(-0.11, 0.38, 0.22), _v(0.095, 0.06, 0.095), COPD, 9, 4)
-	g.on(CHEST, CLOTH)
-	for k in 5:
-		g.cyl(_v(0.11, 0.0 + k * 0.075, 0.22), _v(0.11, 0.06 + k * 0.075, 0.22), 0.1, 0.075, CANVD if k % 2 else CANVD.lightened(0.15), 9)
-	g.on(CHEST, METAL, 0, 0.9)
-	g.ring(_v(0, 0.28, 0.35), Vector3.BACK, 0.13, 0.02, CORAL, 14, 5)
-	g.on(CHEST, METAL)
-	for k in 3:
-		g.box(_v(0, 0.28, 0.35), _v(0.25, 0.022, 0.018), BRASS, _v(0, 0, k * PI / 3))
-	g.cyl(_v(0, 0.28, 0.24), _v(0, 0.28, 0.37), 0.03, 0.03, BRASS, 7)
-	g.on(CHEST, CLOTH)
-	for s: int in [-1, 1]:
-		g.tube([_v(0.11 * s, 0.4, 0.22), _v(0.22 * s, 0.5, 0.12), _v(0.21 * s, 0.4, -0.08), _v(0.12 * s, 0.26, -0.17)], 0.022, 0.022, RUB, 6)
-	g.on(HIPS, CLOTH); g.box(_v(-0.2, -0.04, 0), _v(0.08, 0.17, 0.16), CANVD); g.on(HIPS, METAL); g.box(_v(0.2, -0.06, 0.02), _v(0.03, 0.3, 0.05), STL, _v(0.2, 0, 0)); g.ring(_v(0.2, 0.1, -0.02), Vector3.RIGHT, 0.035, 0.014, STL, 7, 3, true)
-	for s: int in [-1, 1]:
-		g.on(_ua(s), METAL)
-		g.blob(_v(0.01 * s, 0.01, 0), _v(0.11, 0.1, 0.115), COP, 9, 4, false, Vector3.ZERO, 0, 0.6)
-	g.on(UAR, CLOTH, 0, 1.0); g.ring(_v(0, -0.14, 0), Vector3.UP, 0.088, 0.02, TEAL, 10, 4)
-
-func tid_eel() -> void:
-	rig.merge({"hip": 0.96, "thigh": 0.45, "shin": 0.43, "sh": _v(0.19, 0.33, 0), "lean": 0.12}, true)
-	var rb := Color("1f4650"); var bl := Color("7dfcff"); var ua: float = rig.ua; var fa: float = rig.fa
-	for s: int in [-1, 1]:
-	# ringed rubber skin-suit
-		for j: Array in [[_ua(s), ua, 0.062, 0.05], [_fa(s), fa, 0.052, 0.045], [_th(s), 0.45, 0.092, 0.062], [_sh(s), 0.43, 0.064, 0.05]]:
-			g.on(j[0], GLOSS)
-			g.cyl(_v(0, 0.03, 0), _v(0, -j[1], 0), j[2], j[3], rb, 8)
-			for k in 3:
-				g.ring(_v(0, -j[1] * (0.2 + 0.28 * k), 0), Vector3.UP, lerpf(j[2], j[3], 0.2 + 0.28 * k), 0.013, RUB, 9, 3)
-		g.on(_fa(s), METAL); g.blob(_v(0, -fa, 0), _v(0.045, 0.06, 0.05), COPD, 7, 4); g.on(_sh(s), METAL); g.blob(_v(0, 0, -0.035), _v(0.058, 0.07, 0.05), COP, 8, 4)
-		g.on(_ft(s), GLOSS); g.box(_v(0, -0.055, -0.07), _v(0.11, 0.08, 0.3), RUB, Vector3.ZERO, Vector2(0.7, 0.6)); g.on(_ft(s), LEAF); g.leaf(_v(0, -0.06, 0.05), _v(0, 0.02, 0.24), 0.1, TEAL, Vector3.RIGHT)
-		g.on(_ua(s), METAL); g.blob(_v(0.01 * s, 0.01, 0), _v(0.088, 0.08, 0.092), COP, 9, 4, false, Vector3.ZERO, 0, 0.6); g.on(_fa(s), LEAF, 0.2); g.leaf(_v(0, 0.02, 0.05), _v(0, -0.2, 0.17), 0.1, TEAL, Vector3.RIGHT)
-	g.on(HIPS, GLOSS); g.cyl(_v(0, -0.1, 0), _v(0, 0.17, 0), 0.13, 0.108, rb, 9, false, 0.82); g.on(CHEST, GLOSS); g.cyl(_v(0, 0, 0), _v(0, 0.38, 0), 0.11, 0.16, rb, 10, false, 0.75); g.box(_v(0, 0.2, -0.1), _v(0.12, 0.3, 0.03), Color("6f7672"), _v(-0.1, 0, 0), Vector2(1.4, 1))
-	g.on(CHEST, METAL); g.ring(_v(0, 0.39, 0), Vector3.UP, 0.1, 0.022, COP, 12, 4)
-	g.on(CHEST, GLOSS, 2.0)
-	for k in 3:
-		for s: int in [-1, 1]:
-			g.box(_v(0.115 * s, 0.1 + k * 0.08, -0.075), _v(0.012, 0.04, 0.03), bl, _v(0, 0.5 * -s, 0))
-	# sleek long helmet with side ports and a tall fin that runs down the back
-	g.on(HEAD, METAL)
-	g.blob(_v(0, 0.13, -0.02), _v(0.105, 0.115, 0.17), COP, 10, 7, false, _v(-0.12, 0, 0))
-	for s: int in [-1, 1]:
-		_port(HEAD, _v(0.088 * s, 0.145, -0.09), _v(s, 0.12, -0.62), 0.042, 1.6, bl)
-	g.on(HEAD, METAL)
-	for k in 3:
-		g.box(_v(0, 0.055 - 0.008 * k, -0.14 + 0.035 * k), _v(0.1, 0.012, 0.03), COPD)
-	g.on(HEAD, LEAF, 0.3, 0.25)
-	for k in 5:
-		g.leaf(_v(0, 0.2 + 0.02 * minf(k, 2), -0.09 + k * 0.055), _v(0, 0.42 - 0.035 * absf(k - 1.5), 0.0 + k * 0.085), 0.09, TEAL.lightened(0.1), Vector3.RIGHT, 0.5, 0.05)
-	g.on(CHEST, LEAF, 0.25, 0.25)
-	for k in 4:
-		g.leaf(_v(0, 0.36 - k * 0.09, 0.1), _v(0, 0.34 - k * 0.1, 0.27 - 0.025 * k), 0.1, TEAL, Vector3.RIGHT)
-	rig.aux[A2] = {"parent": HIPS, "at": _v(0, 0.02, 0.1), "anim": "tail"}
-	g.on(A2, GLOSS); g.tube([_v(0, 0, 0), _v(0, -0.12, 0.14), _v(0, -0.32, 0.26), _v(0, -0.5, 0.44), _v(0, -0.54, 0.66)], 0.062, 0.012, rb, 7); g.on(A2, LEAF, 0.25); g.leaf(_v(0, -0.36, 0.3), _v(0, -0.46, 0.84), 0.2, TEAL, Vector3.RIGHT, 0.6, 0.05)
-
-func hero_brine() -> void:
-	rig.merge({"hip": 1.0, "thigh": 0.47, "shin": 0.44, "sh": _v(0.29, 0.38, 0), "neck": _v(0, 0.46, 0), "ua": 0.31, "fa": 0.3, "k": 1.12, "style": "chain"}, true)
-	var navy := Color("24485a")
-	_tid_limbs(1.12, Color("4b5a55"), COPD.lightened(0.08)); _tid_torso(1.2, Color("4b5a55"), COP)
-	g.on(CHEST, CLOTH)
-	for s: int in [-1, 1]:
-		g.box(_v(0.13 * s, 0.16, -0.155), _v(0.17, 0.34, 0.05), navy, _v(-0.08, 0.3 * s, 0))
-		g.box(_v(0.075 * s, 0.22, -0.2), _v(0.05, 0.3, 0.03), CORAL.darkened(0.15), _v(-0.08, 0.2 * s, 0.12 * s))
-		g.on(CHEST, METAL)
-		for k in 3:
-			g.blob(_v(0.17 * s, 0.08 + k * 0.09, -0.195), Vector3.ONE * 0.018, BRASS, 6, 3)
-			g.on(CHEST, CLOTH)
-	g.box(_v(0, 0.2, 0.14), _v(0.42, 0.4, 0.09), navy, Vector3.ZERO, Vector2(1.05, 1)); g.cyl(_v(0, 0.34, 0.02), _v(0, 0.5, 0.05), 0.17, 0.23, navy, 9, true, 0.9, false)
-	# weathered captain's face behind a half-helm, white braided beard, tall coral crown
-	var sk := Color("5f4030")
-	g.on(HEAD, CLOTH); g.blob(_v(0, 0.12, 0), _v(0.098, 0.12, 0.105), sk, 10, 7); g.cyl(_v(0, 0.12, -0.1), _v(0, 0.09, -0.13), 0.017, 0.017, sk.lightened(0.05), 5)
-	g.blob(_v(0, 0.03, -0.075), _v(0.085, 0.07, 0.065), Color("dcd8cc"), 9, 5)
-	for k in 3:
-		var x := (k - 1) * 0.045
-		g.on(HEAD, CLOTH); g.cyl(_v(x, 0.02, -0.11), _v(x * 0.9, -0.16 + absf(k - 1) * 0.05, -0.17), 0.034, 0.014, Color("cfcabc"), 6)
-		g.on(HEAD, METAL); g.ring(_v(x * 0.95, -0.08 + absf(k - 1) * 0.03, -0.143), _v(0, 1, 0.3), 0.024, 0.008, BRASS, 7, 3)
-	g.on(HEAD, METAL); g.blob(_v(0, 0.15, 0.015), _v(0.135, 0.14, 0.135), COP, 11, 5, false, _v(0.25, 0, 0), 0, 0.52); g.ring(_v(0, 0.155, 0.01), _v(0, 1, 0.25), 0.134, 0.016, BRASS, 14, 4)
-	_port(HEAD, _v(0.043, 0.13, -0.105), Vector3.FORWARD, 0.032, 1.4); g.on(HEAD, GLOSS, 0.2); g.blob(_v(-0.04, 0.13, -0.098), _v(0.014, 0.011, 0.01), Color("f5f2e6"), 6, 3)
-	for k in 5:
-		_coral(HEAD, _v((k - 2) * 0.052, 0.27 - absf(k - 2) * 0.03, 0.02), _v((k - 2) * 0.35, 1, 0.1), 0.17 - absf(k - 2) * 0.025, CORAL, k)
-	rig.aux[A2] = {"parent": HIPS, "at": _v(0, 0.12, 0.12), "anim": "cape"}
-	g.on(A2, CLOTH); g.drape([[0, 0.19, 0], [-0.3, 0.26, 0.06], [-0.62, 0.3, 0.11], [-0.78, 0.28, 0.13]], navy, Color("162a34")); g.on(HIPS, CLOTH, 0, 1.0); g.ring(_v(0, 0.12, 0), _v(0.1, 1, 0), 0.2, 0.034, TEAL, 12, 4)
-	for s: int in [-1, 1]:
-		g.on(_ua(s), CLOTH)
-		g.cyl(_v(0, 0.06, 0), _v(0, -0.26, 0), 0.105, 0.09, navy, 8)
-		g.on(_ua(s), METAL)
-		g.bone = CHEST; g.box(_v(0.27 * s, 0.445, 0), _v(0.22, 0.045, 0.21), BRASS, _v(0, 0, -0.22 * s), Vector2(0.85, 0.85))
-		g.on(_ua(s), CLOTH)
-		for k in 5:
-			g.cyl(_v(0.12 * s, 0.05, (k - 2) * 0.04), _v(0.135 * s, -0.05, (k - 2) * 0.045), 0.012, 0.01, ROPE, 4)
-	_coral(UAL, _v(-0.03, 0.09, 0.05), _v(-0.3, 1, 0.3), 0.16)
-	rig.aux[A0] = {"parent": W0, "at": Vector3.ZERO, "anim": "anchor"}; rig.aux[A1] = {"parent": W0, "at": Vector3.ZERO, "anim": "chain"}
-	# anchor hangs along -Z from its ring; chain is one metre long and stretched to fit
-	g.on(A0, METAL); g.ring(_v(0, 0, 0.03), Vector3.UP, 0.055, 0.018, STL, 9, 4); g.cyl(_v(0, 0, 0), _v(0, 0, -0.62), 0.04, 0.05, Color("4c5a5c"), 6, true); g.cyl(_v(-0.2, 0, -0.1), _v(0.2, 0, -0.1), 0.026, 0.026, Color("4d4a45"), 6)
-	g.on(A0, METAL)
-	for s: int in [-1, 1]:
-		g.tube([_v(0, 0, -0.62), _v(0.2 * s, 0, -0.55), _v(0.33 * s, 0, -0.36)], 0.055, 0.035, Color("4c5a5c"), 6, true)
-		g.leaf(_v(0.3 * s, 0, -0.46), _v(0.35 * s, 0, -0.22), 0.17, STL, Vector3.RIGHT)
-	_coral(A0, _v(0.06, 0.03, -0.5), _v(0.3, 1, 0), 0.12, CORAL, 2)
-	g.on(A1, METAL)
-	for k in 14:
-		g.ring(_v(0, 0, -(k + 0.5) / 14.0), Vector3.UP if k % 2 else Vector3.RIGHT, 0.034, 0.011, STL.darkened(0.15), 6, 3)
-
-func hero_lampwright() -> void:
-	rig.merge({"hip": 1.0, "thigh": 0.46, "shin": 0.45, "sh": _v(0.24, 0.36, 0), "neck": _v(0, 0.44, 0), "k": 1.05, "height": 2.0}, true)
-	_tid_limbs(0.95, Color("3b4a52"), BRASS.darkened(0.25)); _tid_torso(0.98, Color("3b4a52"), BRASS.darkened(0.25))
-	# lantern-room head: glazed cylinder, gallery rail, tiled cone and a turning beam inside
-	g.on(HEAD, METAL)
-	g.cyl(_v(0, -0.03, 0), _v(0, 0.03, 0), 0.1, 0.165, BRASS, 10)
-	g.ring(_v(0, 0.085, 0), Vector3.UP, 0.175, 0.009, BRASS, 14, 3)
-	for i in 7:
-		var a := TAU * i / 7.0
-		g.cyl(_v(sin(a) * 0.17, 0.02, cos(a) * 0.17), _v(sin(a) * 0.175, 0.085, cos(a) * 0.175), 0.007, 0.007, BRASS, 4)
-	for i in 6:
-		var a := TAU * (i + 0.5) / 6.0
-		g.cyl(_v(sin(a) * 0.118, 0.03, cos(a) * 0.118), _v(sin(a) * 0.118, 0.24, cos(a) * 0.118), 0.012, 0.012, COPD, 5)
-	g.on(HEAD, METAL, 0, 0.6); g.cyl(_v(0, 0.235, 0), _v(0, 0.4, 0), 0.165, 0.03, TEAL.darkened(0.3), 9, true); g.on(HEAD, METAL); g.blob(_v(0, 0.42, 0), Vector3.ONE * 0.034, BRASS, 7, 4); g.cyl(_v(0, 0.44, 0), _v(0, 0.55, 0), 0.007, 0.002, BRASS, 4)
-	rig.aux[A0] = {"parent": HEAD, "at": _v(0, 0.135, 0), "anim": "spiny"}
-	g.on(A0, GLOSS, 3.0); g.cyl(_v(0, -0.09, 0), _v(0, 0.09, 0), 0.062, 0.062, Color("ffe28a"), 8); g.on(A0, GLOSS, 3.6); g.cyl(_v(0, 0, 0.03), _v(0, 0, -0.1), 0.045, 0.07, Color("fff4cf"), 8); g.cyl(_v(0, 0, -0.03), _v(0, 0, 0.1), 0.045, 0.07, Color("fff4cf"), 8)
-	# netted keeper's robe with floats and a ring of spare bulbs
-	rig.aux[A2] = {"parent": HIPS, "at": _v(0, 0.12, 0.1), "anim": "cape"}
-	g.on(A2, CLOTH); g.drape([[0, 0.17, 0], [-0.3, 0.25, 0.06], [-0.6, 0.29, 0.1], [-0.86, 0.32, 0.12]], Color("2f5560"), Color("152a33")); g.on(HIPS, CLOTH); g.drape([[0.12, 0.13, -0.15], [-0.25, 0.14, -0.2], [-0.62, 0.12, -0.21]], Color("2f5560"), Color("152a33"), -0.15)
-	g.on(CHEST, CLOTH)
-	g.cyl(_v(0, 0.12, 0), _v(0, 0.4, 0), 0.285, 0.13, Color("2f5560"), 9, true, 0.85, false)
-	g.on(CHEST, CLOTH)
-	for k in 9:
-		var a := TAU * k / 9.0
-		g.cyl(_v(sin(a) * 0.13, 0.4, cos(a) * 0.11), _v(sin(a + 0.35) * 0.29, 0.12, cos(a + 0.35) * 0.25), 0.007, 0.007, ROPE, 3)
-		g.cyl(_v(sin(a) * 0.13, 0.4, cos(a) * 0.11), _v(sin(a - 0.35) * 0.29, 0.12, cos(a - 0.35) * 0.25), 0.007, 0.007, ROPE, 3)
-	for k in 5:
-		var a := PI + (k - 2) * 0.42
-		g.on(CHEST, GLOSS, 1.6)
-		g.blob(_v(sin(a) * 0.28, 0.1, cos(a) * 0.24), Vector3.ONE * 0.03, Color("ffe28a"), 7, 5)
-	g.on(CHEST, METAL); g.cyl(_v(0, 0.0, 0.2), _v(0, 0.36, 0.22), 0.1, 0.1, COPD, 9); _coral(CHEST, _v(-0.17, 0.36, 0.06), _v(-0.4, 1, 0), 0.17, CORAL, 1)
 
 # ================================================================== WEAPONS. Origin = right-hand grip, barrel along -Z.
 
 func _weapon(id: String, fac: String, b: int) -> Dictionary:
 	var w := {"id": id, "style": "rifle", "lg": _v(0, 0.03, -0.32), "muzzle": _v(0, 0.08, -0.62), "bow": false}
-	match id:
+	match String(Data.WEAPONS[id].get("model", id)):
 		"amber_repeater":
 			# laminated stock, blackened receiver, resin cell that shows what is left
 			w.muzzle = _v(0, 0.08, -0.62)

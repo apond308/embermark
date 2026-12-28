@@ -1,17 +1,19 @@
 extends "res://scripts/ui/screen.gd"
 ## Turntable catalogue of every soldier, hero and vehicle.
+const Picker := preload("res://scripts/ui/race_picker.gd")
 const View := preload("res://scripts/ui/model_view.gd")
 var _fac := "concord"
 var _id := "con_warden"
 var _view: View
 var _list: VBoxContainer
 var _info: VBoxContainer
+var _tale: Label
 
 func build() -> void:
 	add_child(TableBg.new(Vector4(0.27, 0.12, 0.70, 0.97), 0.55, 8.0, Vector2(0.48, 0.45)))
 	if payload.has("id"): _id = payload.id; _fac = (Data.VEHICLES[_id] if Data.VEHICLES.has(_id) else Data.unit_def(_id)).faction
-	var v := page("Codex", "Drag to turn"); var ids := Data.FACTIONS.keys()
-	var seg := Kit.segmented(ids.map(func(f): return Data.FACTIONS[f].name), ids.find(_fac), func(i): _fac = ids[i]; _id = Data.FACTIONS[_fac].classes[0]; _fill_list(); _show()); v.add_child(seg)
+	var v := page("Codex", "Drag to turn")
+	var pk := Picker.new(); pk.fill(12, _fac, 50); v.add_child(pk); pk.picked.connect(func(f): _fac = f; _id = Data.FACTIONS[f].classes[0]; _fill_list(); _show()); _tale = Kit.para("", 15, Kit.CHALK); _tale.custom_minimum_size.y = 42; v.add_child(_tale)
 	var h := Kit.hbox(18); h.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(h)
 	var sc := ScrollContainer.new(); sc.custom_minimum_size.x = 268; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; h.add_child(sc); _list = Kit.vbox(4); _list.size_flags_horizontal = SIZE_EXPAND_FILL; sc.add_child(_list)
 	var mid := Kit.vbox(8); mid.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(mid)
@@ -28,6 +30,7 @@ func build() -> void:
 func _fill_list() -> void:
 	for c in _list.get_children(): c.queue_free()
 	var f: Dictionary = Data.FACTIONS[_fac]; var grp := ButtonGroup.new()
+	_tale.text = "%s, of %s.  %s  %s: %s" % [f.name, Data.map_def(f.world).name, f.blurb, f.trait, f.trait_text]
 	for sec in [["Soldiers", f.classes], ["Heroes", f.heroes], ["Vehicles", f.vehicles.values()]]:
 		_list.add_child(Kit.label(sec[0], 16, Kit.BRASS, "bold"))
 		for id in sec[1]:

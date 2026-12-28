@@ -5,19 +5,19 @@ const Parts := preload("res://scripts/maps/kit_parts.gd")
 const R_IN := 40.0
 const R_OUT := 54.0
 const HUB := 22.0
-const STEEL := Color("6d757e")
-const PANEL := Color("8c949c")
-const DARK := Color("444b54")
-const FLOOR := Color("767c83")
-const FROST := Color("c3ccd3")
-const LAMP := Color("8fa6b4")
-const WARN := Color("b04a24")
+const STEEL := Color("a87a3c")
+const PANEL := Color("8a4a2c")
+const DARK := Color("3a2420")
+const FLOOR := Color("b89468")
+const FROST := Color("f2e2bc")
+const LAMP := Color("ffd48a")
+const WARN := Color("2f8a5a")
 var k
 var p: Parts
 
 func build(kit) -> void:
 	k = kit; p = Parts.new(kit)
-	kit.env({"indoor": true, "stars": true, "fog_color": Color("10151c"), "fog_density": 0.0035, "sun_dir": Vector3(-46, 38, 0), "sun_color": Color("dbe6f2"), "sun_energy": 1.25, "ambient": Color("76869a"), "ambient_energy": 1.25})
+	kit.env({"indoor": true, "stars": true, "fog_color": Color("1a1420"), "fog_density": 0.0025, "sun_dir": Vector3(-46, 38, 0), "sun_color": Color("ffe6b8"), "sun_energy": 1.35, "ambient": Color("b09a88"), "ambient_energy": 1.15})
 	kit.ambience = "station"; kit.kill_y = -16.0; kit.bounds = AABB(Vector3(-78, -40, -78), Vector3(156, 120, 156))
 	_ring(); _hub(); _spokes(); _dock(1.0); _dock(-1.0); _hull(); p.stars(900)
 	var pl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 190; sm.height = 380; pl.mesh = sm; pl.position = Vector3(-250, -200, -320) # ice giant below
@@ -105,17 +105,18 @@ func _hub() -> void:
 		for i in 6: var a: float = s * (1.2 + i * 0.148); k.box(Parts.polar(17.4, a, g + 0.5), Vector3(0.2, 1.0, 1.8), DARK, {"yaw": -a})
 		for i in 4: var a: float = s * (1.12 + i * 0.3); k.cyl(Parts.polar(17.7, a, 2.15), 0.25, 4.3, DARK, {"sides": 6})
 	# petrified tree, grown through a dome that has mostly gone
-	var bark := Color("4b4d50"); p.limb(Vector3(0, -3, -1.5), Vector3(0.6, 5, -1.8), 1.7, 1.1, bark); p.limb(Vector3(0.6, 5, -1.8), Vector3(-0.6, 13, -0.6), 1.15, 0.6, bark, {"collide": false})
+	var bark := Color("6a4a30"); p.limb(Vector3(0, -3, -1.5), Vector3(0.6, 5, -1.8), 1.7, 1.1, bark); p.limb(Vector3(0.6, 5, -1.8), Vector3(-0.6, 13, -0.6), 1.15, 0.6, bark, {"collide": false})
 	for i in 9:
 		var a := TAU * i / 9 + p.rf(-0.2, 0.2); var b := Vector3(0.3, 3.5 + i * 1.0, -1.6); var e := b + Parts.polar(p.rf(6, 10), a, p.rf(2.5, 5.5)); p.limb(b, e, 0.45, 0.14, bark, {"collide": false, "sides": 5})
-		for j in 3: p.beam(b.lerp(e, 0.4 + j * 0.25), b.lerp(e, 0.4 + j * 0.25) + Parts.polar(p.rf(2, 4), a + p.rf(-1.2, 1.2), p.rf(0.4, 2.4)), 0.12, FROST.darkened(0.25), {"collide": false})
+		for j in 3: p.rock(b.lerp(e, 0.5 + j * 0.25) + Parts.polar(p.rf(0.5, 1.6), a + p.rf(-1.2, 1.2), p.rf(0.2, 1.2)), p.rf(1.1, 1.9), Color("4f9a3c").darkened(p.rf(0.0, 0.25)), {"collide": false})
 		p.limb(Vector3(0, -2.2, -1.5), Vector3(0, -2.5, -1.5) + Parts.polar(p.rf(2.5, 4.5), a), 0.5, 0.12, bark, {"collide": false, "sides": 5})
 	for i in 12: # dome ribs, some snapped short
 		var a := TAU * (i + 0.5) / 12; var n := 6 if i % 4 != 1 else 3
 		for j in n: var t0 := PI / 2 * j / 6.0; var t1 := PI / 2 * (j + 1) / 6.0; p.beam(Parts.polar(HUB * cos(t0), a, 9.5 + 11 * sin(t0)), Parts.polar(HUB * cos(t1), a, 9.5 + 11 * sin(t1)), 0.4, STEEL, {"collide": false})
 		if i % 3 == 0: p.tri(Parts.polar(HUB, a, 9.5), Parts.polar(HUB * 0.8, a, 16.1), Parts.polar(HUB, a + 0.5, 9.5), Vector3.DOWN, Color("7f97a8"), "glass")
 	for q in [[5.5, -6.5], [-7, -5], [8.5, 3], [-9, 2.5], [2, -9]]: k.box(Vector3(q[0], -1.95, q[1]), Vector3(2.8, 0.9, 1.4), STEEL, {"yaw": p.rf(0, 3), "top": FROST})
-	for i in 90: p.tuft(Parts.polar(p.rf(3, 12), p.rf(0, TAU), -2.42), p.rf(0.3, 0.8), 0.08, FROST.darkened(p.rf(0, 0.4)))
+	for i in 260: p.tuft(Parts.polar(p.rf(3, 12), p.rf(0, TAU), -2.42), p.rf(0.3, 0.7), 0.08, Color("5fa83e").darkened(p.rf(0, 0.3)))
+	for i in 30: p.fern(Parts.polar(p.rf(4, 11.5), p.rf(0, TAU), -2.4), p.rf(0.5, 1.0), Color("3f8f3a"))
 	for i in 4: k.light(Parts.polar(16, PI / 4 + TAU * i / 4, 3.6), Color("b9cede"), 17, 3.2); k.box(Parts.polar(HUB - 0.5, PI / 4 + TAU * i / 4, 3.4), Vector3(0.12, 0.25, 2.2), LAMP, {"yaw": -(PI / 4 + TAU * i / 4), "mat": "glow", "collide": false})
 	for i in 8: var a := PI / 8 + TAU * i / 8; k.box(Parts.polar(15.6, a, 0.55), Vector3(1.0, 1.1, 2.6), p.vary(STEEL), {"yaw": -a, "top": PANEL})
 

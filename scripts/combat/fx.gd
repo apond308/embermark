@@ -11,7 +11,8 @@ const FLAVOUR := {
 	"brine": {"hot": Color("d2f2f0"), "col": Color("5cd0c8"), "deep": Color("1c4a50"), "smoke": Color("a2b0b4"), "bit": Color("5f827e"), "bit2": Color("38423f")},
 	"neutral": {"hot": Color("fff0d8"), "col": Color("ffc07a"), "deep": Color("4a4440"), "smoke": Color("808284"), "bit": Color("6c6e72"), "bit2": Color("4a4c50")},
 }
-const FACTION_FLAVOUR := {"concord": "amber", "syndicate": "slag", "choir": "crystal", "tidebound": "brine"}
+const FACTION_FLAVOUR := {"concord": "amber", "syndicate": "slag", "choir": "crystal", "tidebound": "brine",
+	"mycel": "amber", "kiln": "slag", "aumer": "amber", "tarrow": "amber", "nhar": "crystal", "curate": "brine", "thulen": "brine", "vask": "slag"}
 const WEAPON_FLAVOUR := {
 	"amber_repeater": "amber", "thorn_mortar": "amber", "longbough": "amber", "sporecaster": "amber", "hornet_vine": "amber", "root_maul": "amber", "seedstorm": "amber",
 	"rivet_gun": "slag", "slag_thrower": "slag", "survey_rifle": "slag", "scrap_blunderbuss": "slag", "rotary_drill": "slag", "arc_welder": "slag", "piledriver": "slag",
@@ -302,6 +303,8 @@ func flavour_of(node) -> String:
 
 func weapon_flavour(weapon_id: String, node = null) -> String:
 	if WEAPON_FLAVOUR.has(weapon_id): return WEAPON_FLAVOUR[weapon_id]
+	if weapon_id.contains("_gun") or weapon_id.contains("_relic"):
+		var fl_: String = FACTION_FLAVOUR.get(weapon_id.get_slice("_", 0), ""); if fl_ != "": return fl_
 	if node != null: return flavour_of(node)
 	return ctx_flavour if ctx_flavour != "" else "neutral"
 

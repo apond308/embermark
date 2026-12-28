@@ -18,12 +18,12 @@ You need [Godot 4.8](https://godotengine.org/download) (standard build). It has 
 
 ## What's in it
 
-- **4 factions:** Verdant Concord, Ferrum Syndicate, Choir of Glass and Tidebound
-- **20 soldier classes and 8 heroes**, each with its own weapon and ability
-- **12 vehicles:** a scout, a heavy and a flyer per faction
-- **12 worlds**, from a shelled winter forest to an orbital library
-- **Instant Action:** any world, any two factions, 4 to 24 soldiers per side, or just watch
-- **Campaign:** turn-based conquest of all twelve worlds
+- **12 worlds**, each its own planet: green forest, golden steppe, blue ice, an orbital library, a volcano fortress and more
+- **12 native races**, one per world, each with its own body, story and trait. Play the natives or bring any other race
+- **60 soldier classes and 24 heroes**, each with its own weapon and ability. Many weapons share firing rules with another race's
+- **36 vehicles:** a scout, a heavy and a flyer per race. Eight races use repainted hulls from the first four
+- **Instant Action:** any world, any two races, 4 to 24 soldiers per side, or just watch
+- **Campaign:** twelve races invade each other's worlds. Strike, defend, and sign pacts with up to two allies
 - **Codex:** a 3D viewer for every soldier, hero and vehicle
 
 ## Controls
@@ -52,9 +52,8 @@ vibration under **Settings > Controller**.
 
 ## Known issues
 
-- **Balance:** the Ferrum Syndicate loses most matches, and posts change hands too rarely after the opening minute.
+- **Balance:** the twelve races are still being tuned against each other.
 - **Controllers and aim assist** have been tested with simulated input, not yet with a physical controller.
-- **Campaign:** a campaign battle has not been played from start to finish.
 - **On exit,** Godot may print "ObjectDB instances were leaked". The cause has not been traced.
 
 ## Documentation

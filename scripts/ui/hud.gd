@@ -50,9 +50,7 @@ var _sq := {}
 
 func setup(match_node: Node) -> void:
 	m = match_node; team = int(m.cfg.player_team)
-	if m.cfg.has("tickets_by_team") and float(m.elapsed) <= 0.0: # uneven campaign terms
-		for i in 2: m.tickets[i] = int(m.cfg.tickets_by_team[i])
-	_start_tickets = [maxi(1, int(m.tickets[0])), maxi(1, int(m.tickets[1]))]; _shown_tickets = [float(m.tickets[0]), float(m.tickets[1])]
+	_start_tickets = [maxi(1, int(m.start_tickets[0])), maxi(1, int(m.start_tickets[1]))]; _shown_tickets = [float(m.tickets[0]), float(m.tickets[1])]
 
 func _ready() -> void:
 	theme = Kit.theme(); set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; process_mode = PROCESS_MODE_PAUSABLE
@@ -64,12 +62,14 @@ func _ready() -> void:
 	Bus.shot_fired.connect(_on_shot); Bus.announce.connect(_on_announce); Bus.tickets_changed.connect(_on_tickets); Bus.post_captured.connect(_on_captured); Bus.match_ended.connect(_on_ended); Bus.unit_spawned.connect(_on_spawned)
 	_take_pictures()
 
+var pictures_done := false       # main.gd keeps the loading page up until the overhead map has been drawn
 func _take_pictures() -> void:
-	if m.get("kit") == null: return
+	if m.get("kit") == null: pictures_done = true; return
 	var w: World3D = m.get_world_3d(); overhead = await Previews.overhead(self, m.kit, w)
 	if not is_inside_tree(): return
 	var id: String = m.cfg.map
 	if DisplayServer.get_name() != "headless" and Previews.view(id) == null and not Data.map_def(id).is_empty(): await Previews.save_view(self, m.kit, w, id, "user://previews/%s.png" % id)
+	pictures_done = true
 
 # ---- state ----
 func me() -> Object:
@@ -358,7 +358,12 @@ func _world_marks(u: Object, scoped: bool) -> void:
 		elif scoped or revealed: draw_arc(s + Vector2(0, -5), 6, 0, TAU, 14, Color(Kit.EMBER, 0.95), 2, true)
 
 ## Survey-marked enemies: the combat side may set any of these buffs on a unit.
+## Nhar trait: enemies close by are heard through walls.
+func _hears(o: Object) -> bool:
+	var me = m.player if m and "player" in m else null
+	return me != null and is_instance_valid(me) and me.alive and me.mods.has("sense") and int(o.get("team")) != int(me.team) and me.global_position.distance_to(o.global_position) < float(me.mods.sense)
 func _revealed(o: Object) -> bool:
+	if _hears(o): return true
 	var b: Dictionary = Kit.g(o, "buffs", {}); if b.is_empty(): return false
 	for k in ["revealed", "marked", "scanned"]:
 		if b.has(k): return not o.has_method("has_buff") or o.has_buff(k)

@@ -269,7 +269,7 @@ func build(vehicle_id: String, team_col: Color) -> void:
 	vid = vehicle_id; def = Data.VEHICLES[vid]; faction = def.faction; team_color = team_col
 	if _noise == null:
 		_noise = FastNoiseLite.new(); _noise.seed = 11; _noise.frequency = 0.02; _noise.fractal_octaves = 3
-	call("_" + vid)
+	call("_" + String(def.get("chassis", vid)))
 	for b in _parts: _commit(b)
 	_parts.clear()
 	if alt_muzzle == null and not muzzles.is_empty(): alt_muzzle = muzzles[0]
@@ -518,6 +518,8 @@ static func _material(kind: String, fac: String, team_col: Color) -> Material:
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			if kind == "metal": m.metallic = 0.45; m.roughness = 0.42
 			if kind == "team": m.albedo_color = team_col
+	if Data.Races.RACES.has(fac) and kind not in ["glow", "tglow", "flame", "team", "char"]: # races that share a hull repaint it in their own colour
+		var paint: Color = Data.FACTIONS[fac].color; var a := m.albedo_color.a; m.albedo_color = Color.WHITE.lerp(paint.lightened(0.25), 0.72) * 1.35; m.albedo_color.a = a
 	_mat_cache[key] = m
 	return m
 

@@ -2,20 +2,20 @@ extends RefCounted
 ## Mirror Flats (Ossuar): a brine-filmed salt pan that reflects the sky, littered with the ribs of a crashed ark.
 ## The reflection is real geometry: everything built here is mirrored below a thin translucent brine sheet at y = 0.
 const Lib := preload("res://scripts/maps/shared/lib_a.gd")
-const SALT := Color("d9e0e6"); const SALT_D := Color("a5b0ba"); const HULL := Color("6b737b"); const HULL_D := Color("444b53"); const BONE := Color("9aa2a8")
-const RUST := Color("7a5f52"); const STEEL := Color("7c8790"); const CONC := Color("959ca1"); const CRATE := Color("7c7a72")
+const SALT := Color("fbe0e2"); const SALT_D := Color("d6a8c0"); const HULL := Color("3f6a94"); const HULL_D := Color("26456e"); const BONE := Color("fff0dc")
+const RUST := Color("d0653c"); const STEEL := Color("5f8cb0"); const CONC := Color("d8c2c4"); const CRATE := Color("b0784a")
 const HX := 118.0; const HZ := 106.0
 var kit; var l
 const A := Vector2(-50, -66); const B := Vector2(50, 66)  # ark spine, prow at A, engines at B
 
 func build(k) -> void:
 	kit = k; l = Lib.new(k)
-	kit.env({"sky_top": Color("4a5663"), "sky_horizon": Color("bcc7d0"), "ground": Color("8d99a4"), "fog_color": Color("aab6c0"), "fog_density": 0.0026,
-		"sun_dir": Vector3(-24, 118, 0), "sun_color": Color("f0f2f6"), "sun_energy": 1.45, "ambient": Color("a2b1be"), "ambient_energy": 0.6})
+	kit.env({"sky_top": Color("3560b8"), "sky_horizon": Color("ff9fa8"), "ground": Color("e0a8b8"), "fog_color": Color("e8bcc4"), "fog_density": 0.0014,
+		"sun_dir": Vector3(-17, 118, 0), "sun_color": Color("ffc79a"), "sun_energy": 1.55, "ambient": Color("a0a8e0"), "ambient_energy": 0.65, "hills": Color("5a5a9a"), "hill_tops": Color("e6a0b4")})
 	kit.ambience = "wind"; kit.kill_y = -8.0
 	kit.bounds = AABB(Vector3(-HX, -10, -HZ), Vector3(HX * 2, 110, HZ * 2))
 	var floor_shape := BoxShape3D.new(); floor_shape.size = Vector3(HX * 2 + 60, 4, HZ * 2 + 60); kit._shape(floor_shape, Transform3D(Basis.IDENTITY, Vector3(0, -2, 0)))
-	kit.post("brine", "Brine Camp", Vector3(-98, 0, 16), 0)
+	kit.post("brine", "Salt Camp", Vector3(-98, 0, 16), 0)
 	kit.post("salvage", "Salvage Line", Vector3(98, 0, -16), 1)
 	kit.post("keel", "The Ribs", Vector3(0, 0, 0), -1)
 	kit.post("prow", "Broken Prow", Vector3(-34, 0, -70), -1)
@@ -41,7 +41,7 @@ func rib(t: float, r: float, h: float, broken: int) -> void: # paired curved fra
 		var n := 7; var stop := n - (broken if s > 0 else (broken * 2) % 5); var prev := _sp(t, s * r * 0.82, -0.6)
 		for i in range(1, stop + 1):
 			var a := PI * 0.5 * i / n; var q := _sp(t, s * r * (1.12 * cos(a) + 0.12 * sin(a * 2.0)) * (0.98 if i < n else 0.0), h * sin(a))
-			var w := lerpf(1.7, 0.9, float(i) / n); l.beam(prev, q + (q - prev) * 0.04, w, w * 1.2, l.vary(BONE.lerp(HULL, 0.35), 0.08), {"collide": i < 4}); prev = q
+			var w := lerpf(1.7, 0.9, float(i) / n); l.beam(prev, q + (q - prev) * 0.04, w, w * 1.2, l.vary(BONE.lerp(HULL, 0.35), 0.08), {"collide": i < 4, "plain": true}); prev = q
 		if stop < n: kit.box(prev, Vector3(1.0, 1.8, 0.5), HULL_D, {"yaw": t * 9.0, "roll": 0.5, "collide": false})
 func plate(t: float, s: float, r: float, h: float, a0: float, w: float, c: Color) -> void: # hull skin between ribs
 	var p := _sp(t, s * r * 1.12 * cos(a0), h * sin(a0)); var q := _sp(t, s * r * 1.12 * cos(a0 + 0.3), h * sin(a0 + 0.3)); var m := (p + q) / 2
@@ -168,7 +168,9 @@ func _mirror() -> void:
 	var sun := kit.root.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null: # the reflected world gets its own shadowless copy of the sun
 		sun.light_cull_mask = 1; var s2 := DirectionalLight3D.new(); s2.name = "SunReflected"; s2.rotation = sun.rotation; s2.light_color = sun.light_color; s2.light_energy = sun.light_energy; s2.light_cull_mask = 2; s2.shadow_enabled = false; s2.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; kit.root.add_child(s2)
-	var film := MeshInstance3D.new(); film.name = "Brine"; var pm := PlaneMesh.new(); pm.size = Vector2(1600, 1600); film.mesh = pm; var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.5, 0.56, 0.61, 0.4); mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.roughness = 0.35; mat.metallic = 0.0; film.material_override = mat; film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; kit.root.add_child(film)
+	var film := MeshInstance3D.new(); film.name = "Brine"; var pm := PlaneMesh.new(); pm.size = Vector2(1600, 1600); film.mesh = pm
+	var mat := ShaderMaterial.new(); mat.shader = load("res://scripts/world/brine.gdshader")
+	for n: String in ["grit", "cracks"]: mat.set_shader_parameter(n, kit._noise(n))
+	film.material_override = mat; film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; kit.root.add_child(film)
 func _reflect(mesh: Mesh, mat: Material, holder: Node3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat; mi.layers = 2; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; holder.add_child(mi); return mi

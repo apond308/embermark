@@ -156,9 +156,9 @@ func _hitscan(id: String, d: Dictionary, origin: Vector3, muzzle: Vector3, dir: 
 	var pellets := int(d.pellets); var style := _tracer_style(id); var reach: float = d.range
 	for i in pellets:
 		var pd := _scatter(dir, spread); var to := origin + pd * reach
-		var hit := cast(origin, to, team, ex, MEND.has(id))
+		var hit := cast(origin, to, team, ex, MEND.has(Data.base_id(id)))
 		if not hit.is_empty(): to = hit.position
-		if MEND.has(id) and not hit.is_empty() and hit.collider.get("team") == team:
+		if MEND.has(Data.base_id(id)) and not hit.is_empty() and hit.collider.get("team") == team:
 			if _mend(hit.collider, id, attacker):
 				Bus.impact.emit(hit.position, hit.normal, id, hit.collider)
 				_draw_tracer(id, d, muzzle, to, style, pellets); continue
@@ -180,7 +180,7 @@ func _hitscan(id: String, d: Dictionary, origin: Vector3, muzzle: Vector3, dir: 
 		hurt(t[3], t[0], attacker, id, t[1], t[2], d.vs_vehicle, d.headshot, team)
 
 func _tracer_style(id: String) -> int:
-	match id:
+	match Data.base_id(id):
 		"cantor_lance", "requiem": return Fx.Beam.WAVE
 		"eel_coil": return Fx.Beam.ARC
 		"longbough", "survey_rifle", "prism_needle": return Fx.Beam.THREAD
@@ -195,7 +195,7 @@ func _draw_tracer(_id: String, d: Dictionary, from: Vector3, to: Vector3, style:
 		_: fx.beam(from, to, d.color, 0.018 if pellets > 1 else 0.03, 0.11, style, 1.8)
 
 func _beam(id: String, d: Dictionary, origin: Vector3, muzzle: Vector3, dir: Vector3, team: int, attacker, ex: Array[RID]) -> void:
-	var mends := MEND.has(id); var reach: float = d.range
+	var mends := MEND.has(Data.base_id(id)); var reach: float = d.range
 	var hit := cast(origin, origin + dir * reach, team, ex, mends)
 	if mends and not hit.is_empty() and hit.collider.get("team") == team and not _needs_mending(hit.collider, id):
 		hit = cast(origin, origin + dir * reach, team, ex)       # healthy friends are not in the way
@@ -207,7 +207,7 @@ func _beam(id: String, d: Dictionary, origin: Vector3, muzzle: Vector3, dir: Vec
 			var c := center_of(wide); var h2 := cast(origin, origin + (c - origin).normalized() * (reach + 1.0), team, ex, mends)
 			if not h2.is_empty() and h2.collider == wide: node = wide; end = h2.position; hit = h2
 	var side := dir.cross(Vector3.UP).normalized() * 0.28
-	match id:
+	match Data.base_id(id):
 		"tuning_fork":
 			for s: float in [-0.2, 0.2]: fx.beam(muzzle + side * s, end, d.color, 0.05, 0.15, Fx.Beam.WAVE, 2.0)
 		"brine_sprayer": fx.beam(muzzle, end + dir * 0.4, d.color, 0.13, 0.16, Fx.Beam.SPRAY, 1.3)
@@ -239,12 +239,12 @@ func _beam_assist(origin: Vector3, dir: Vector3, reach: float, team: int, mends:
 
 func _needs_mending(n, id: String) -> bool:
 	if n.get("hp") == null or not n.get("alive") or n.hp >= n.max_hp: return false
-	return MEND[id][0] > 0.0 if _is(n, UNITS) else (n.has_method("repair"))
+	return MEND[Data.base_id(id)][0] > 0.0 if _is(n, UNITS) else (n.has_method("repair"))
 
 func _mend(n, id: String, attacker) -> bool:
 	if not _needs_mending(n, id): return false
-	if _is(n, UNITS): n.heal(MEND[id][0], attacker)
-	else: n.repair(MEND[id][1])
+	if _is(n, UNITS): n.heal(MEND[Data.base_id(id)][0], attacker)
+	else: n.repair(MEND[Data.base_id(id)][1])
 	return true
 
 func _melee(id: String, d: Dictionary, shooter, origin: Vector3, dir: Vector3, team: int, attacker, ex: Array[RID]) -> void:
@@ -283,7 +283,7 @@ func _draw_swing(id: String, base: Vector3, flat: Vector3, reach: float, _dir: V
 			"slag": fx.spark(p, side * 7.0 + out * 3.0, f.hot, 0.35, 0.03, 0.03, 10.0, 3.0)
 			"crystal": fx.bit("gem", p, side * 4.0 + out * 3.0, f.bit2, 0.7, 0.1, 1.2, 9.0, 0.7)
 			"brine": fx.spark(p, side * 5.0 + out * 2.0, f.col, 0.5, 0.05, 0.02, 9.0, 1.3, Fx.Spark.DROP)
-	if id == "anchor_chain": fx.beam(base + Vector3.UP * 1.2, base + flat * reach + Vector3.UP * 0.7, Color("6e7674"), 0.09, 0.22, Fx.Beam.CORD, 1.0)
+	if Data.base_id(id) == "anchor_chain": fx.beam(base + Vector3.UP * 1.2, base + flat * reach + Vector3.UP * 0.7, Color("6e7674"), 0.09, 0.22, Fx.Beam.CORD, 1.0)
 	if splash > 0.0:
 		var p := base + flat * minf(reach * 0.6, 2.4) + Vector3.UP * 0.1
 		fx.ring(p, Vector3.UP, f.col, 0.4, splash, 0.35, 0.3, Fx.Ring.COG if fl == "slag" else Fx.Ring.CHORD, 1.4)

@@ -19,6 +19,8 @@ var _heroes := []
 var _shown := ""
 var _hover: Object = null
 var _asked := false
+var _warn := ""
+var _warn_until := 0
 
 func _ready() -> void:
 	theme = Kit.theme(); Kit.full(self); mouse_filter = MOUSE_FILTER_STOP
@@ -49,9 +51,9 @@ func _pick(id: String) -> void:
 	if _shown != id: _shown = id; _view.show_unit(id)
 	for i in _cards.get_child_count(): _cards.get_child(i).set_pressed_no_signal(_cards.get_child(i).def.id == id)
 
-func _ours() -> Array: return m.posts.filter(func(p): return int(p.team) == hud.team)
+func _ours() -> Array: return m.open_posts(hud.team) if m.has_method("open_posts") else m.posts.filter(func(p): return int(p.team) == hud.team)
 func _auto_post() -> void: # the owned post closest to the fighting
-	if post != null and is_instance_valid(post) and int(post.team) == hud.team: return
+	if post != null and is_instance_valid(post) and post in _ours(): return
 	post = null; var bd := INF
 	for p in _ours():
 		var d := INF
@@ -60,6 +62,7 @@ func _auto_post() -> void: # the owned post closest to the fighting
 
 func pick_post(p: Object) -> void:
 	if int(p.team) != hud.team: Bus.ui_sound.emit("deny"); return
+	if not p in _ours(): _warn = "%s is under attack" % p.post_name; _warn_until = Time.get_ticks_msec() + 2500; Bus.ui_sound.emit("deny"); return
 	post = p; Bus.ui_sound.emit("click"); _map.queue_redraw()
 
 func _deploy() -> void:
@@ -73,7 +76,7 @@ func _process(_d: float) -> void:
 		if h.is_empty() and class_id in _heroes: class_id = Data.FACTIONS[m.cfg.factions[hud.team]].classes[0]; _pick(class_id)
 		_heroes = h.duplicate(); _build_cards()
 	_auto_post(); var wait: float = m.player_respawn_in() if m.has_method("player_respawn_in") else 0.0; _go.disabled = post == null; _go.text = "Deploy" if wait <= 0.05 else "Deploy in %d" % ceili(wait) if _asked else "Deploy"
-	_hint.text = "Your side holds no posts" if post == null else "Starting at %s" % post.post_name; _map.queue_redraw()
+	_hint.text = "Your side holds no posts" if post == null else (_warn if Time.get_ticks_msec() < _warn_until else "Starting at %s" % post.post_name); _map.queue_redraw()
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not visible or not e.is_pressed() or e.is_echo(): return

@@ -15,7 +15,7 @@ class FakeVehicle extends CharacterBody3D:
 class FakeControl extends Node:
 	var ui_blocked := false; var scoped := false; var spectating := false; var free_camera := false; var aim_target = null
 class FakeMatch extends Node3D:
-	var cfg := {}; var kit; var units := []; var vehicles := []; var posts := []; var tickets := [150, 150]; var player = null; var controller; var elapsed := 60.0; var over := false; var started := true; var stats := {}; var player_oob_left := -1.0; var wipe_left := [-1.0, -1.0]; var heroes: Array[String] = []
+	var cfg := {}; var kit; var units := []; var vehicles := []; var posts := []; var tickets := [150, 150]; var start_tickets := [150, 150]; var player = null; var controller; var elapsed := 60.0; var over := false; var started := true; var stats := {}; var player_oob_left := -1.0; var wipe_left := [-1.0, -1.0]; var heroes: Array[String] = []
 	func hero_available(_t) -> Array[String]: return heroes
 	func player_respawn_in() -> float: return 0.0
 	func request_player_spawn(c, p): print("DEPLOY ", c, " ", p.post_name); return true
@@ -52,15 +52,14 @@ func shot_screen(n: String) -> void:
 	if id == "loading" or id == "pause": pl = cfg
 	if id == "results": pl = {"winner": 0 if p.size() < 2 else 1, "tickets": [64, 0] if p.size() < 2 else [0, 31], "map": "windmill_steppe", "factions": ["concord", "syndicate"], "player_team": 0, "stats": fake_stats(), "cfg": cfg}; load("res://scripts/ui/ui_kit.gd").last_match = {"cfg": cfg, "kills": 14, "deaths": 6, "captures": 3, "score": 240}
 	if id == "codex" and p.size() > 1: pl = {"id": p[1]}
-	var keep := ""
+	C.path = "user://campaign_flow_test.json"
 	if id == "campaign":
-		if FileAccess.file_exists(C.PATH): keep = FileAccess.get_file_as_string(C.PATH)
 		C.erase()
 		if p.size() > 1:
-			seed(9); var s = C.fresh("tidebound", "choir", 0.5)
-			s.target = "tidal_foundry"; s = C.resolve(s, true)
+			seed(9); var s = C.fresh("tidebound", 0.5)
+			C.offer(s, "thulen"); s.target = C.reachable(s, s.us)[0]; s = C.resolve(s, true)
 			if p[1] == "attack":
-				while s.phase == "defend": s = C.resolve(s, true)
+				while s.phase != "attack": s = C.resolve(s, true)
 				s.target = C.reachable(s, s.us)[0]
 			elif p[1] == "defend":
 				var g := 0
@@ -74,7 +73,6 @@ func shot_screen(n: String) -> void:
 	if cur.has_method("setup"): cur.setup(pl)
 	cur.navigate.connect(func(a, b): print("NAV ", a, " ", b))
 	add_child(cur); await snap(name_, 1.0); C.erase()
-	if keep != "": var f := FileAccess.open(C.PATH, FileAccess.WRITE); f.store_string(keep)
 func huds(cases: PackedStringArray) -> void:
 	if cur: cur.queue_free()
 	var m := FakeMatch.new(); m.cfg = {"map": "proving_ground", "factions": ["concord", "syndicate"], "player_team": 0, "tickets": 150, "bots_per_team": 16}; add_child(m)
@@ -108,15 +106,16 @@ func huds(cases: PackedStringArray) -> void:
 
 ## Plays whole campaigns through the results page with random outcomes and checks the rules hold.
 func flow_test() -> void:
-	var C = load("res://scripts/ui/campaign_state.gd"); var keep := FileAccess.get_file_as_string(C.PATH) if FileAccess.file_exists(C.PATH) else ""; var ends := {"won": 0, "lost": 0, "open": 0}
+	var C = load("res://scripts/ui/campaign_state.gd"); C.path = "user://campaign_flow_test.json"; var ends := {"won": 0, "lost": 0, "open": 0}
 	for run in 12:
-		seed(run); var s: Dictionary = C.fresh("concord", "syndicate", 0.5); C.write(s); var n := 0; var odds := 0.8 if run % 2 == 0 else 0.25
+		seed(run); var s: Dictionary = C.fresh("concord", 0.5); C.write(s); var n := 0; var odds := 0.8 if run % 2 == 0 else 0.25
 		while s.over == "" and n < 120:
 			n += 1
-			if s.phase == "attack": s.target = C.reachable(s, "concord")[0]
+			if s.phase == "attack": s.target = C.reachable(s, "concord")[0]; if n % 4 == 0: C.offer(s, s.owners[s.target])
+			if s.target == "": s.target = C.reachable(s, "concord")[0] if not C.reachable(s, "concord").is_empty() else ""
+			if s.target == "": break
 			C.buy(s, ["levies", "sappers", "veterans"][n % 3]); s.live = true; C.write(s); var cfg: Dictionary = C.battle_cfg(s); assert(cfg.tickets_by_team[0] > 0 and cfg.tickets_by_team[1] > 0)
 			var r = load("res://scripts/ui/results.gd").new(); r.setup({"winner": 0 if randf() < odds else 1, "tickets": [1, 0], "map": s.target, "factions": cfg.factions, "player_team": 0, "stats": {}, "cfg": cfg}); add_child(r); assert(r._campaign); r.queue_free(); s = C.read(); assert(not s.live and s.supply >= 0)
 			if n % 40 == 0: await get_tree().process_frame
 		ends[s.over if s.over != "" else "open"] += 1
 	print("campaign runs ", ends); C.erase()
-	if keep != "": var f := FileAccess.open(C.PATH, FileAccess.WRITE); f.store_string(keep)

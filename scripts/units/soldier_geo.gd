@@ -19,6 +19,7 @@ var _b := [PackedInt32Array(), PackedInt32Array()]
 var _w := [PackedFloat32Array(), PackedFloat32Array()]
 var sat := 1.0               # colour toning for everything that does not shine: saturation, brightness
 var mul := 1.0
+var tint := Color.WHITE      # paint wash over everything that does not shine
 var frost := 0.0             # rime on surfaces that face up
 var keep := false            # true = the next parts keep their exact colour (small faction marks)
 var head_k := 1.0            # scale of everything on the head bone
@@ -47,6 +48,7 @@ func tri(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vecto
 func _tone(c: Color, n: Vector3) -> Color:
 	var l := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
 	var o := Color(lerpf(l * 0.97, c.r, sat) * mul, lerpf(l, c.g, sat) * mul, lerpf(l * 1.05, c.b, sat) * mul)
+	o = Color(minf(o.r * tint.r, 1.0), minf(o.g * tint.g, 1.0), minf(o.b * tint.b, 1.0))
 	return o.lerp(RIME, frost * smoothstep(0.6, 0.97, n.y)) if frost > 0.0 else o
 
 ## Convex solid from points and faces, flat shaded.

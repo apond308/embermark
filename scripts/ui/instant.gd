@@ -2,7 +2,8 @@ extends "res://scripts/ui/screen.gd"
 ## Instant action: pick a world, two armies, a side and the terms of the fight.
 const Previews := preload("res://scripts/ui/previews.gd")
 const Campaign := preload("res://scripts/ui/campaign_state.gd")
-static var last := {"map": "windmill_steppe", "era": 0, "f0": "concord", "f1": "syndicate", "team": 0, "bots": 16, "tickets": 150, "difficulty": 1, "heroes": true}
+static var last := {"map": "windmill_steppe", "era": 0, "f0": "tarrow", "f1": "vask", "own_pick": false, "team": 0, "bots": 16, "tickets": 150, "difficulty": 1, "heroes": true}
+const Picker := preload("res://scripts/ui/race_picker.gd")
 const DIFF := [["Kindling", 0.2], ["Burning", 0.5], ["Furnace", 0.8], ["White heat", 1.0]]
 var _pic: MapPicture
 var _name: Label
@@ -10,6 +11,9 @@ var _blurb: Label
 var _facts: Label
 var _tiles := {}
 var _forces: HBoxContainer
+var _picker: Picker
+var _trait: Label
+var _edit := 0          # army the badges change
 
 func build() -> void:
 	add_child(TableBg.new(Vector4(0.33, -0.06, 1.06, 1.06), 0.6, 5.0))
@@ -23,7 +27,8 @@ func build() -> void:
 	var info := PanelContainer.new(); mid.add_child(info); var iv := Kit.vbox(3); info.add_child(iv)
 	_name = Kit.label("", 25, Kit.CHALK, "title"); iv.add_child(_name); _blurb = Kit.para("", 16, Kit.CHALK); _blurb.custom_minimum_size.y = 46; iv.add_child(_blurb); _facts = Kit.label("", 14, Kit.MUTED); iv.add_child(_facts)
 	var right := PanelContainer.new(); right.custom_minimum_size.x = 372; h.add_child(right); var o := Kit.vbox(8); right.add_child(o)
-	o.add_child(_cap("Armies")); _forces = Kit.hbox(8); o.add_child(_forces); _draw_forces()
+	o.add_child(_cap("Armies")); _forces = Kit.hbox(8); o.add_child(_forces)
+	_picker = Picker.new(); _picker.fill(6, last["f%d" % _edit], 46); o.add_child(_picker); _picker.picked.connect(_choose); _trait = Kit.para("", 14, Kit.CHALK); _trait.custom_minimum_size.y = 40; o.add_child(_trait); _draw_forces()
 	o.add_child(_cap("Your side")); o.add_child(Kit.segmented(["Left army", "Right army", "Watch"], [0, 1, -1].find(last.team), func(i): last.team = [0, 1, -1][i]; _draw_forces()))
 	o.add_child(_cap("Enemy skill")); o.add_child(Kit.segmented(DIFF.map(func(d): return d[0]), last.difficulty, func(i): last.difficulty = i))
 	_step(o, "Soldiers per side", "bots", 4, 24, 2); _step(o, "Tickets per side", "tickets", 50, 400, 25)
@@ -40,20 +45,23 @@ func _step(o: Control, nm: String, key: String, lo: float, hi: float, st: float)
 func _draw_forces() -> void:
 	for c in _forces.get_children(): c.queue_free()
 	for side in 2:
-		var key := "f%d" % side; var b := ArmyTile.new(); b.faction = last[key]; b.mine = last.team == side; b.custom_minimum_size = Vector2(0, 118); b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.tooltip_text = "Click to change army"; Kit.wire(b); b.pressed.connect(_cycle.bind(side)); _forces.add_child(b)
-func _cycle(side: int) -> void:
-	var ids := Data.FACTIONS.keys(); var key := "f%d" % side; var other: String = last["f%d" % (1 - side)]; var i := ids.find(last[key])
-	while true:
-		i = (i + 1) % ids.size()
-		if ids[i] != other: break
-	last[key] = ids[i]; _draw_forces()
+		var key := "f%d" % side; var b := ArmyTile.new(); b.faction = last[key]; b.mine = last.team == side; b.custom_minimum_size = Vector2(0, 112); b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.toggle_mode = true; b.button_pressed = side == _edit; b.tooltip_text = "Click, then choose a race below"; Kit.wire(b); b.pressed.connect(func(): _edit = side; _draw_forces()); _forces.add_child(b)
+	var f: Dictionary = Data.FACTIONS[last["f%d" % _edit]]; _picker.set_current(last["f%d" % _edit]); _trait.text = "%s: %s" % [f.trait, f.trait_text]
+func _choose(f: String) -> void:
+	var key := "f%d" % _edit; var other := "f%d" % (1 - _edit)
+	if last[other] == f: last[other] = last[key]
+	last[key] = f; last.own_pick = true; _draw_forces()
 
 func _pick(id: String) -> void:
+	var native: String = Data.native_of(id)
+	if native != "" and not last.own_pick and last.f0 != native: # you play the natives until you choose otherwise
+		if last.f1 == native: last.f1 = last.f0
+		last.f0 = native; _draw_forces()
 	last.map = id; var m := Data.map_def(id)
 	for k in _tiles: _tiles[k].button_pressed = k == id
 	_name.text = m.name; _blurb.text = m.blurb; _pic.set_map(id)
-	_facts.text = "%s.  %s" % [m.planet, "Ground vehicles and flyers" if m.flyers else ("Ground vehicles, no flyers" if m.vehicles else "On foot only")]
+	_facts.text = "Planet %s.  Home of %s.  %s" % [m.planet, Data.FACTIONS[native].name if native != "" else "no one", "Ground vehicles and flyers" if m.flyers else ("Ground vehicles, no flyers" if m.vehicles else "On foot only")]
 
 func _start() -> void:
 	Campaign.set_live(false); Bus.ui_sound.emit("deploy")
