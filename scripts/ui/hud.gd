@@ -100,7 +100,7 @@ func _process(d: float) -> void:
 	if _prompt_t <= 0.0:
 		_prompt_t = 0.15; _prompt_vehicle = u.nearest_vehicle() if u and u.vehicle == null and u.has_method("nearest_vehicle") else null
 	var c := _controller(); var spectating: bool = team < 0 or (c != null and bool(Kit.g(c, "spectating", false)))
-	var want: bool = u == null and not bool(m.over) and not spectating and bool(Kit.g(m, "started", true)) and (_dead_wait > 2.2 or _my_deaths == 0 or _map_open)
+	var want: bool = u == null and not bool(m.over) and not spectating and (not m.has_method("player_may_deploy") or m.player_may_deploy()) and bool(Kit.g(m, "started", true)) and (_dead_wait > 2.2 or _my_deaths == 0 or _map_open)
 	if want != spawn.visible:
 		spawn.visible = want
 		if want: spawn.open()
@@ -184,7 +184,7 @@ func _paint() -> void:
 			else: _soldier_panel(u); _weapon_panel(u)
 			if not scoped: _crosshair(u)
 			_target_name(c); _hit_marker(); _damage_arcs(u); _capture_bar(u); _prompts(u)
-		elif team >= 0: _death_note()
+		elif team >= 0 and not (c != null and bool(Kit.g(c, "spectating", false))): _death_note()
 		else: _watch_note(c)
 	_feed_draw(); _messages(); _warnings(u, c)
 	if _map_open: _big_map()
@@ -372,6 +372,10 @@ func enemy_visible(o: Object) -> bool:
 	if bool(Kit.g(o, "cloaked", false)): return false
 	return _revealed(o) or _t - float(_marks.get(o.get_instance_id(), -99.0)) < 1.6
 
+## What the maps show: anyone in sight, and the last few of an army so that nobody has to search for them.
+func _on_map(o: Object) -> bool:
+	return enemy_visible(o) or (int(o.team) >= 0 and int(m.tickets[int(o.team)]) <= 5)
+
 func _minimap(u: Object) -> void:
 	var c := Vector2(MINI_R + 28, MINI_R + 28); var cam := _cam(); var f := -cam.global_basis.z if cam else Vector3.FORWARD; var rot := atan2(f.x, -f.z); var pos: Vector3 = u.global_position
 	draw_circle(c, MINI_R + 8, Color(0, 0, 0, 0.5)); draw_circle(c, MINI_R + 5, Kit.PLANK); draw_circle(c, MINI_R, Color("161b1f"))
@@ -385,11 +389,11 @@ func _minimap(u: Object) -> void:
 		var q: Vector2 = to.call(v.global_position); if q.length() > MINI_R - 6: continue
 		var manned := false
 		for s in v.seats: if s != null and is_instance_valid(s): manned = true
-		if manned and int(v.team) != team and not enemy_visible(v): continue
+		if manned and int(v.team) != team and not _on_map(v): continue
 		draw_circle(c + q, 7, Color(0, 0, 0, 0.55)); Kit.role_icon(self, v.def["class"], c + q, 6, _bright(int(v.team)) if manned else Kit.NEUTRAL)
 	for o in m.units:
 		if not is_instance_valid(o) or not o.alive or o == u or o.vehicle != null: continue
-		var friend: bool = int(o.team) == team; if not friend and not enemy_visible(o): continue
+		var friend: bool = int(o.team) == team; if not friend and not _on_map(o): continue
 		var q: Vector2 = to.call(o.global_position); if q.length() > MINI_R - 4: continue
 		draw_circle(c + q, 4.2, Color(0, 0, 0, 0.6)); draw_circle(c + q, 3.0 if not o.is_hero else 4.5, _bright(int(o.team)))
 	for p in m.posts:
@@ -408,10 +412,10 @@ func draw_map(ci: CanvasItem, r: Rect2) -> void:
 	if overhead.get("tex") != null: ci.draw_texture_rect(overhead.tex, r, false, Color(0.86, 0.89, 0.92))
 	for i in range(1, 6): var k := i / 6.0; ci.draw_line(r.position + Vector2(r.size.x * k, 0), r.position + Vector2(r.size.x * k, r.size.y), Color(0.75, 0.82, 0.86, 0.10), 1); ci.draw_line(r.position + Vector2(0, r.size.y * k), r.position + Vector2(r.size.x, r.size.y * k), Color(0.75, 0.82, 0.86, 0.10), 1)
 	for v in m.vehicles:
-		if is_instance_valid(v) and v.alive: var q := map_point(v.global_position, r); if r.has_point(q) and (int(v.team) == team or enemy_visible(v) or team < 0): ci.draw_circle(q, 9, Color(0, 0, 0, 0.55)); Kit.role_icon(ci, v.def["class"], q, 7, _bright(int(v.team)))
+		if is_instance_valid(v) and v.alive: var q := map_point(v.global_position, r); if r.has_point(q) and (int(v.team) == team or _on_map(v) or team < 0): ci.draw_circle(q, 9, Color(0, 0, 0, 0.55)); Kit.role_icon(ci, v.def["class"], q, 7, _bright(int(v.team)))
 	for o in m.units:
 		if not is_instance_valid(o) or not o.alive or o.vehicle != null: continue
-		if int(o.team) != team and team >= 0 and not enemy_visible(o): continue
+		if int(o.team) != team and team >= 0 and not _on_map(o): continue
 		var q := map_point(o.global_position, r); if r.has_point(q): ci.draw_circle(q, 5, Color(0, 0, 0, 0.6)); ci.draw_circle(q, 3.6, Kit.HOT if o.is_player else _bright(int(o.team)))
 	ci.draw_rect(r.grow(5), Kit.BRASS.darkened(0.25), false, 2)
 	for p: Vector2 in [r.position + Vector2(-5, -5), Vector2(r.end.x + 5, r.position.y - 5), r.end + Vector2(5, 5), Vector2(r.position.x - 5, r.end.y + 5)]: ci.draw_circle(p, 6, Kit.BRASS); ci.draw_circle(p - Vector2(1.5, 1.5), 2, Kit.HOT)
@@ -454,7 +458,7 @@ func _watch_note(c: Object) -> void:
 func _end_banner() -> void:
 	var a := clampf(_ended_t * 1.4, 0, 1); var w := int(_result.get("winner", -1)); var won := w == team; var t := "Victory" if won else "Defeat"; if team < 0: t = "%s prevail" % Data.FACTIONS[m.cfg.factions[w]].name if w >= 0 else "It is over"
 	draw_rect(Rect2(0, size.y * 0.36, size.x, 150), Color(Kit.TABLE, 0.82 * a)); var x := size.x * a; draw_line(Vector2(0, size.y * 0.36 + 150), Vector2(x, size.y * 0.36 + 150), Kit.EMBER, 3); draw_circle(Vector2(x, size.y * 0.36 + 150), 7, Kit.HOT)
-	Kit.text(self, Vector2(size.x / 2, size.y * 0.36 + 80), t, 64, Color(Kit.CHALK if won or team < 0 else Kit.MUTED, a), "title", 1, 6); Kit.text(self, Vector2(size.x / 2, size.y * 0.36 + 116), "%s reinforcements remained" % ("No" if w < 0 or int(m.tickets[w]) == 0 else str(int(m.tickets[w]))), 17, Color(Kit.MUTED, a), "body", 1)
+	Kit.text(self, Vector2(size.x / 2, size.y * 0.36 + 80), t, 64, Color(Kit.CHALK if won or team < 0 else Kit.MUTED, a), "title", 1, 6); Kit.text(self, Vector2(size.x / 2, size.y * 0.36 + 116), "Soldiers left: %d" % (0 if w < 0 else int(m.tickets[w])), 17, Color(Kit.MUTED, a), "body", 1)
 
 const OVERLAY := "
 shader_type canvas_item;

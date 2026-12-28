@@ -2,10 +2,13 @@
 
 ## Winning a battle
 
-Each side starts with a pool of **tickets** (150 by default). You win when the enemy runs out.
+Each side starts with a number of **reinforcements** (150 by default), shown at the top of the screen. The number is everyone that army has
+left, on the field or waiting to deploy. At 5, five soldiers are left. At 0 nobody is, and that side has lost.
 
-- Every respawn after a death costs that side 1 ticket.
-- Holding **more than half the posts** drains 1 enemy ticket every 4 seconds. If you are clearly behind on tickets it drains one every
+- Every death takes 1 off. Once everyone left is on the field, nobody new deploys. That goes for you too: if you fall then, you watch your
+  last soldiers finish the battle.
+- The last five of an army show up on the maps, and the other side comes looking for them.
+- Holding **more than half the posts** drains 1 enemy reinforcement every 4 seconds, as long as the enemy has any waiting. If you are clearly behind it drains one every
   2 seconds, and if you are clearly ahead only every 6, so a losing side can still turn a battle by taking ground.
 - A side with no posts and no living soldiers loses after 15 seconds.
 
@@ -74,14 +77,14 @@ supply. Then the other races invade each other, and sometimes you.
 - **Pacts:** pick any world to offer its race a pact for 2 supply. You can have two allies. They never attack you, and about a third of the
   soldiers on your side of a battle are theirs. Races already in a league are harder to win over.
 - **Invasions:** when your world or an ally's is attacked, fight for it yourself or leave it to them and take the odds shown.
-- **Home soil:** a race defending or retaking its own home world gets 20 extra tickets.
+- **Home soil:** a race defending or retaking its own home world gets 20 extra reinforcements.
 
 You earn supply each turn and can spend it on one bonus for the next battle:
 
 | Bonus | Cost | Effect |
 |---|---|---|
-| Fresh Levies | 2 | 40 more tickets for you |
-| Night Sappers | 2 | 40 fewer tickets for the enemy |
+| Fresh Levies | 2 | 40 more reinforcements for you |
+| Night Sappers | 2 | 40 fewer reinforcements for the enemy |
 | Old Campaigners | 3 | Enemy bots fight worse |
 
 Progress saves automatically.

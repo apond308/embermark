@@ -57,7 +57,7 @@ Methods:
 - `posts_of(team)->Array` ; `open_posts(team)->Array` (own posts not under attack, or all of them if every one is: where reinforcements may arrive) ; `spawn_point(post)->Vector3` (safe random ground point) ; `enemies_near(pos, team, radius)->Array`
 - `request_player_spawn(class_id, post)` ; `player_switch_to_spectate()` ; `hero_available(team)->Array[String]`
 Children nodes: World (holder of the map), Units, Vehicles, Projectiles, Fx.
-Rules: a spawn after death costs 1 ticket. Holding more than half the posts drains 1 enemy ticket per 4 s (per 2 s for a side trailing by 8% of its starting tickets, per 6 s for one leading by as much). A side loses at 0 tickets,
+Rules: `tickets[team]` is everyone that army has left, on the field or waiting, and is never below `alive_count(team)`. A death costs 1, a spawn nothing; `spawn_unit` returns null when `waiting(team)` is 0 (one place is kept for a player who is about to deploy, see `player_may_deploy()`). Holding more than half the posts drains 1 waiting enemy per 4 s (per 2 s for a side trailing by 8% of its starting tickets, per 6 s for one leading by as much). A side loses at 0 tickets,
 or after 15 s with no posts and no living units. Heroes unlock per team at score thresholds, one alive per team, 1 life each unlock.
 Vehicles respawn at pads 30 s after destruction; pad team -1 uses the owner of the nearest post. Units under kit.kill_y die; units
 outside kit.bounds get a 8 s warning then die. Skip vehicle pads whose class the MAPS entry disables.

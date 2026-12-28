@@ -1,7 +1,7 @@
 extends "res://scripts/ui/screen.gd"
 ## Shown while a match is built. setup(cfg); optional progress(0..1, text).
 const Previews := preload("res://scripts/ui/previews.gd")
-const TIPS := ["Holding more than half the posts drains enemy tickets.", "Crouch while sprinting to roll out of a sight line.", "Breachers hurt vehicles most. Everyone else should find cover.", "Support soldiers repair hulls as well as people.", "Two soldiers take a post faster than one, up to four times as fast.", "An enemy standing in the ring freezes a capture. Clear them first.", "Aim still and crouched for the tightest shots.", "Empty vehicles belong to whoever climbs in."]
+const TIPS := ["Holding more than half the posts drains enemy reinforcements.", "Crouch while sprinting to roll out of a sight line.", "Breachers hurt vehicles most. Everyone else should find cover.", "Support soldiers repair hulls as well as people.", "Two soldiers take a post faster than one, up to four times as fast.", "An enemy standing in the ring freezes a capture. Clear them first.", "Aim still and crouched for the tightest shots.", "Empty vehicles belong to whoever climbs in."]
 var _bar: Fuse
 var _what: Label
 func build() -> void:

@@ -47,7 +47,8 @@ You need [Godot 4.8](https://godotengine.org/download) (standard build). It has 
 | Pause | Esc | Start |
 
 Controllers have **aim assist**, from the hip as well as through the sights: aim slows near enemies, follows a moving target, eases onto a
-nearby enemy while you fire or aim, and near misses still hit. Push the stick away and it lets go. It never works through walls, and it is
+nearby enemy while you fire or aim, and near misses still hit. Push the stick away and it lets go. Through a sniper scope only a slight slowdown is left, and
+vehicles are ignored unless your weapon can really hurt them. It never works through walls, and it is
 off while you use a mouse. Change its strength, the stick speed and
 vibration under **Settings > Controller**.
 

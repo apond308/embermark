@@ -481,7 +481,7 @@ func _objective(now: float) -> void:
 			return
 		crouch_want = fmod(noise_seed + now * 0.1, 1.0) < 0.4 and goal.kind == "defend"
 		if now > state_until:
-			goal.pos = director.post_spot(post, goal.kind == "attack")
+			if post != null: goal.pos = director.post_spot(post, goal.kind == "attack")
 			_enter("goto")
 
 func _seek_cover() -> bool:

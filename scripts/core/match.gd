@@ -17,7 +17,7 @@ const PLAYER_RESPAWN_DELAY := 3.0
 const HERO_FIRST := 220
 const HERO_STEP := 320
 const NAV_WAIT := 20.0
-const LOW_TICKETS := [50, 20, 10]
+const LOW_TICKETS := [50, 20, 10, 5]
 const SCORE := {"kill": 10, "hero_kill": 40, "capture": 25, "neutralise": 15, "vehicle": 20, "heal_per_hp": 0.08}
 
 var cfg := {}
@@ -25,7 +25,7 @@ var kit
 var units: Array = []
 var vehicles: Array = []
 var posts: Array = []
-var tickets: Array = [150, 150]
+var tickets: Array = [150, 150]        # everyone each army has left, on the field or waiting to deploy. Never less than alive_count()
 var start_tickets := [150, 150]        # what each side began with
 var player = null
 var controller: Node
@@ -52,7 +52,6 @@ var projectiles_node: Node3D
 var fx_node: Node3D
 
 var _rng := RandomNumberGenerator.new()
-var _owed: Array = [0, 0]                    # deaths whose replacement has not been paid for yet
 var _drain: Array = [0.0, 0.0]
 var _bled: Array = [false, false]
 var _pool: Array = [[], []]                  # stats ids of dead bots, waiting to be handed to the next recruit
@@ -263,8 +262,21 @@ func spawn_yaw(pos: Vector3, team: int) -> float:
 
 # --- spawning -------------------------------------------------------------------------------------------------------
 
+## Soldiers of `team` who are not on the field yet and may still be sent in. While the player waits to deploy, one place is theirs.
+func waiting(team: int) -> int:
+	return maxi(0, tickets[team] - alive_count(team) - (1 if _player_waits(team) else 0))
+
+func _player_waits(team: int) -> bool:
+	return team == int(cfg.player_team) and not is_player_alive() and not (controller != null and controller.spectating)
+
+## False once everyone the player's army has left is already on the field.
+func player_may_deploy() -> bool:
+	var team := int(cfg.player_team)
+	return team >= 0 and not over and tickets[team] > alive_count(team)
+
 func spawn_unit(class_id: String, team: int, pos: Vector3, yaw: float, is_player := false):
 	if over: return null
+	if (tickets[team] - alive_count(team) if is_player else waiting(team)) <= 0: return null
 	var def: Dictionary = Data.unit_def(class_id)
 	if def.hero:
 		if not hero_available(team).has(class_id): return null
@@ -278,9 +290,6 @@ func spawn_unit(class_id: String, team: int, pos: Vector3, yaw: float, is_player
 	units.append(u)
 	units_node.add_child(u)
 	if is_player: player = u
-	if _owed[team] > 0:
-		_owed[team] -= 1
-		_spend_ticket(team)
 	Bus.unit_spawned.emit(u)
 	return u
 
@@ -321,7 +330,7 @@ func _make_name(faction: String) -> String:
 ## Requests made during the short respawn delay are held and carried out as soon as it ends.
 func request_player_spawn(class_id: String, post) -> bool:
 	var team := int(cfg.player_team)
-	if over or team < 0 or is_player_alive(): return false
+	if over or team < 0 or is_player_alive() or not player_may_deploy(): return false
 	if post is String: post = post_by_id(post)
 	if post == null or post.team != team:
 		Bus.ui_sound.emit("deny"); return false
@@ -363,7 +372,6 @@ func player_switch_to_spectate() -> void:
 		units.erase(u)
 		u.alive = false
 		u.queue_free()
-		_owed[u.team] += 1
 	player = null
 	if controller != null: controller.set_spectate(true)
 
@@ -405,7 +413,6 @@ func _attacker_unit(a):
 
 func _on_unit_killed(unit, killer, _weapon_id) -> void:
 	var id: int = unit.get_instance_id()
-	_owed[unit.team] += 1
 	_oob.erase(id)
 	if stats.has(id):
 		stats[id].deaths += 1
@@ -419,6 +426,7 @@ func _on_unit_killed(unit, killer, _weapon_id) -> void:
 	if unit.is_player:
 		_player_died_at = elapsed
 		player_oob_left = -1.0
+	_spend_ticket(unit.team)      # last, so the result of a final kill includes that kill
 
 func _on_unit_healed(unit, amount, healer) -> void:
 	var h = _attacker_unit(healer)
@@ -442,6 +450,7 @@ func _spend_ticket(team: int) -> void:
 	while _low_said[team] < LOW_TICKETS.size() and tickets[team] <= LOW_TICKETS[_low_said[team]]:
 		if tickets[team] == LOW_TICKETS[_low_said[team]]:
 			Bus.announce.emit("Only %d reinforcements left" % tickets[team], team)
+			if tickets[team] <= 10 and int(cfg.player_team) == 1 - team: Bus.announce.emit("Only %d enemies left" % tickets[team], 1 - team)
 		_low_said[team] += 1
 	if tickets[team] <= 0: end_match(1 - team, "tickets")
 
@@ -453,6 +462,9 @@ func _physics_process(delta: float) -> void:
 	_prune()
 	if over: return
 	_try_player_spawn()
+	if int(cfg.player_team) >= 0 and not is_player_alive() and player_respawn_in() <= 0.0 and not player_may_deploy() and controller != null and not controller.spectating:
+		_pending_player = {}; controller.set_spectate(true)
+		Bus.announce.emit("No reinforcements left. Your last soldiers fight on", int(cfg.player_team))
 	for t in 2: _tick_drain(t, delta)
 	_slow_t += delta
 	if _slow_t >= 0.25:
@@ -473,6 +485,7 @@ func _tick_drain(team: int, delta: float) -> void:
 	var foe := 1 - team
 	if posts.is_empty() or not is_dominating(team):
 		_drain[team] = 0.0; _bled[team] = false; return
+	if waiting(foe) <= 0: _drain[team] = 0.0; return      # only soldiers still waiting can slip away; the rest have to be beaten
 	if not _bled[team]:
 		_bled[team] = true
 		Bus.announce.emit("The line is breaking: we are losing reinforcements", foe)

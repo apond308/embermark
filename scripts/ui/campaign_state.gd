@@ -9,8 +9,8 @@ const MAX_PACTS := 2
 const PACT_COST := 2
 ## Bought with supply, spent on the next battle.
 const ASSETS := {
-	"levies": {"name": "Fresh Levies", "cost": 2, "text": "+40 tickets for your side"},
-	"sappers": {"name": "Night Sappers", "cost": 2, "text": "Enemy starts with 40 fewer tickets"},
+	"levies": {"name": "Fresh Levies", "cost": 2, "text": "+40 reinforcements for your side"},
+	"sappers": {"name": "Night Sappers", "cost": 2, "text": "Enemy starts with 40 fewer reinforcements"},
 	"veterans": {"name": "Old Campaigners", "cost": 3, "text": "Enemy commanders fight worse"}}
 
 static func _data() -> Node: return Engine.get_main_loop().root.get_node("Data")

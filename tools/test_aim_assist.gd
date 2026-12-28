@@ -40,4 +40,9 @@ func _init() -> void:
 	ok("pushing away wins", absf(y - 0.05) < 0.001, "%.4f" % y)
 	a = A.new(); a.step(Vector3.ZERO, 0.055, 0, [[n, at, 0.4]], see, true, false, 1, dt, true); ok("a near miss is forgiven", a.near_miss)
 	a.step(Vector3.ZERO, 0.1, 0, [[n, at, 0.4]], see, true, false, 1, dt, true); ok("a wide miss is not", not a.near_miss)
+	a = A.new(); y = 0.03
+	r = a.step(Vector3.ZERO, y, 0, [[n, at, 0.4]], see, true, true, 0.2, dt, false, Vector2.ZERO, true)
+	ok("scope: no snap or pull", r.yaw == 0.0 and r.pitch == 0.0); ok("scope: light slowdown only", r.slow >= 0.8 and r.slow < 1.0, "slow=%.2f" % r.slow)
+	r = a.step(Vector3.ZERO, y, 0, [[n, at, 0.4]], see, true, true, 0.2, dt, true, Vector2.ZERO, true); ok("scope: firing moves nothing, misses are misses", r.yaw == 0.0 and not a.near_miss)
+	r = a.step(Vector3.ZERO, y, 0, [[n, at + Vector3(0.1, 0, 0), 0.4]], see, true, true, 0.2, dt, false, Vector2.ZERO, true); ok("scope: does not follow a runner", r.yaw == 0.0)
 	print("RESULT ", "ok" if bad == 0 else "%d failed" % bad); quit(bad)

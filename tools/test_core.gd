@@ -40,10 +40,10 @@ func _ready() -> void:
 	await secs(14.0); ok("squad flips post", c.team == 1, "neutral after %.1f, taken after %.1f" % [seen.get("neutral_c", 999.0) - t0, seen.get("cap_c_1", 999.0) - t0])
 	# drain: B now holds 2 of 3
 	var before: int = m.tickets[0]; await secs(12.2); ok("drain", before - m.tickets[0] == 3, "%d -> %d" % [before, m.tickets[0]])
-	# deaths are paid for at the next spawn, first spawns are free
-	await fresh(); var u = put("con_warden", 0, Vector3(0, 0, 30)); ok("first spawn free", m.tickets[0] == 150)
-	var nm: String = u.unit_name; u.die(null, ""); var u2 = put("con_warden", 0, Vector3(0, 0, 30))
-	ok("respawn costs one", m.tickets[0] == 149); ok("row inherited", u2.unit_name == nm and m.stats[u2.get_instance_id()].deaths == 1 and m.stats.size() == 1)
+	# the counter is everyone the army has left: a death takes one off, a spawn does not
+	await fresh(); var u = put("con_warden", 0, Vector3(0, 0, 30)); ok("spawn costs nothing", m.tickets[0] == 150)
+	var nm: String = u.unit_name; u.die(null, ""); ok("death costs one", m.tickets[0] == 149); var u2 = put("con_warden", 0, Vector3(0, 0, 30))
+	ok("replacement costs nothing", m.tickets[0] == 149); ok("row inherited", u2.unit_name == nm and m.stats[u2.get_instance_id()].deaths == 1 and m.stats.size() == 1)
 	# heroes
 	ok("no hero yet", m.hero_available(0).is_empty() and m.spawn_unit("hero_marrow", 0, Vector3(0, 1, 30), 0.0) == null)
 	m.add_score(u2, 500); ok("hero unlocked", m.hero_available(0).size() == 2 and seen.has("hero_0"))
@@ -71,6 +71,10 @@ func _ready() -> void:
 	for x in m.units.duplicate(): x.die(null, "")
 	m.post_by_id("a").team = -1; seen.erase("end"); await secs(17.0); ok("wipe loses", m.over and seen.has("end") and seen.end.winner == 1 and seen.end.reason == "wipe", "t=%.1f" % m.elapsed)
 	await fresh({"tickets": 2}); 
-	for i in 3: put("con_warden", 0, Vector3(0, 0, 30)).die(null, "")
-	ok("tickets out loses", m.over and m.result.winner == 1 and m.tickets[0] == 0)
+	ok("one place kept for the player", put("con_warden", 0, Vector3(0, 0, 30)) != null and put("con_warden", 0, Vector3(4, 0, 30)) == null and m.player_may_deploy())
+	ok("player takes it", m.request_player_spawn("con_warden", "a") and m.is_player_alive() and m.alive_count(0) == 2 and not m.player_may_deploy())
+	m.post_by_id("c").team = 1; m.post_by_id("b").team = 1; await secs(8.0); ok("drain spares the living", m.tickets[0] == 2 and not m.over)
+	m.player.die(null, ""); await secs(3.5); ok("player out, army fights on", m.tickets[0] == 1 and not m.over and m.controller.spectating and not m.request_player_spawn("con_warden", "a"))
+	for x in m.units.duplicate(): if x.team == 0: x.die(null, "")
+	ok("last soldier down loses", m.over and m.result.winner == 1 and m.tickets[0] == 0 and m.alive_count(0) == 0)
 	print("CORE %s, %d failed" % ["OK" if fails == 0 else "BROKEN", fails]); get_tree().quit(fails)

@@ -33,7 +33,7 @@ func _ready() -> void:
 	check("begin button", press("Begin the campaign")); await get_tree().process_frame; await snap("table")
 	var s: Dictionary = State.read(); check("save written", not s.is_empty() and s.phase == "attack")
 	var goal: String = State.reachable(s, s.us)[0]; main.screen._on_pick(goal); await get_tree().process_frame
-	check("asset bought", press("+40 tickets")); await get_tree().process_frame; await snap("asset"); check("strike button", press("Strike"))
+	check("asset bought", press("+40 reinforcements")); await get_tree().process_frame; await snap("asset"); check("strike button", press("Strike"))
 	check("battle marked live", State.read().live)
 	check("battle started", await wait_for(func(): return main.match_node != null and not main._loading_match, 60.0))
 	var m = main.match_node; if m == null: return finish()

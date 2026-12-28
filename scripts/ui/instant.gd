@@ -31,7 +31,7 @@ func build() -> void:
 	_picker = Picker.new(); _picker.fill(6, last["f%d" % _edit], 46); o.add_child(_picker); _picker.picked.connect(_choose); _trait = Kit.para("", 14, Kit.CHALK); _trait.custom_minimum_size.y = 40; o.add_child(_trait); _draw_forces()
 	o.add_child(_cap("Your side")); o.add_child(Kit.segmented(["Left army", "Right army", "Watch"], [0, 1, -1].find(last.team), func(i): last.team = [0, 1, -1][i]; _draw_forces()))
 	o.add_child(_cap("Enemy skill")); o.add_child(Kit.segmented(DIFF.map(func(d): return d[0]), last.difficulty, func(i): last.difficulty = i))
-	_step(o, "Soldiers per side", "bots", 4, 24, 2); _step(o, "Tickets per side", "tickets", 50, 400, 25)
+	_step(o, "Soldiers per side", "bots", 4, 24, 2); _step(o, "Reinforcements", "tickets", 50, 400, 25)
 	var hr := Kit.hbox(8); o.add_child(hr); var hl := Kit.label("Heroes", 16); hl.size_flags_horizontal = SIZE_EXPAND_FILL; hr.add_child(hl); var hs := Kit.segmented(["Off", "On"], 1 if last.heroes else 0, func(i): last.heroes = i == 1); hs.custom_minimum_size.x = 150; hs.size_flags_horizontal = SIZE_SHRINK_END; hr.add_child(hs)
 	o.add_child(Kit.spacer()); var b := Kit.button("Start battle", _start, true); b.custom_minimum_size.y = 56; o.add_child(b); b.grab_focus.call_deferred()
 	_pick(last.map)

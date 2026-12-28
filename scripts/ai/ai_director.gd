@@ -4,6 +4,7 @@ extends Node
 const BRAIN := preload("res://scripts/ai/bot_brain.gd")
 const WAVE := 9.0
 const WAVE_SWING := 2.5          # the side holding fewer posts reinforces this many seconds sooner, the other as much later
+const LAST_FEW := 6              # an army this small is hunted down instead of waited for
 const FOCUS_TIME := 40.0         # how long an army keeps massing on one post before it picks another
 const SQUAD_SIZE := 4
 const MAX_THINKS := 5            # brains allowed to think per physics tick
@@ -336,10 +337,17 @@ func _plan(t: int) -> void:
 	var mass := 0
 	if now > 30.0 and hostile > 0:
 		_pick_focus(t); mass = maxi(2, ceili(total * (0.7 if behind else 0.5)))
+	var prey := _last_few(1 - t); var hunting := 0
 	for s: Dictionary in order:
 		if s.members.is_empty(): continue
 		var c := _centre(s)
 		if c == Vector3.INF: continue
+		if not prey.is_empty() and (hostile == 0 or hunting * 2 < total):
+			hunting += 1
+			s.kind = "sweep"; s.post = null; s.flank = null; s.side = 0; s.since = now
+			for b in s.members:
+				if b.valid(): _brief(s, b)
+			continue
 		var best = null; var bs := -INF; var kind := "attack"
 		for p in match_node.posts:
 			var d: float = c.distance_to(p.global_position)
@@ -375,6 +383,10 @@ func _plan(t: int) -> void:
 		for b in s.members:
 			if b.valid(): _brief(s, b)
 
+## The living soldiers of an army that has nearly run out of them, else nothing.
+func _last_few(t: int) -> Array:
+	return _alive[t].filter(func(u): return is_instance_valid(u) and u.alive) if int(match_node.tickets[t]) <= LAST_FEW else []
+
 func _front_distance(p: Node3D, t: int) -> float:
 	var d := INF
 	for q in match_node.posts:
@@ -396,6 +408,15 @@ func _flank_point(from: Vector3, to: Vector3, side: int):
 
 func _brief(s: Dictionary, b) -> void:
 	var g := {"kind": s.kind, "post": s.post, "flank": null}
+	if s.kind == "sweep":
+		var near = null; var nd := INF
+		for u in _last_few(1 - b.team):
+			var d: float = b.position().distance_squared_to(u.global_position)
+			if d < nd: nd = d; near = u
+		var at: Vector3 = near.global_position if near != null else b.position()
+		if b.unit.vehicle != null: g.kind = "attack"; g.post = match_node.nearest_post(at); g.pos = post_spot(g.post, true)
+		else: g.pos = nav.random_near(at, 10.0)      # word of roughly where they are, not a fix on them
+		b.set_goal(g); return
 	if b.role == "marksman" and (_spots.get(s.post, {}).get("watch", []) as Array).size() > 0:
 		g.kind = "overwatch"
 		g.pos = overwatch_spot(s.post, b.team, b.position())

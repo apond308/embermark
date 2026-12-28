@@ -5,10 +5,12 @@ extends RefCounted
 ##   slow   : look speed multiplier that drops as the crosshair nears an enemy
 ##   follow : while a stick is in use, the view keeps part of a target's motion across the screen
 ##   snap   : pulling either trigger near an enemy moves the view onto it quickly, once per pull
+## Through a marksman scope only a light slowdown is left: the shot is the player's own.
 const CONE := 0.13             # radians around a target's outline where slowdown and follow work (at normal zoom)
 const SNAP_CONE := 0.16
 const SNAP_TIME := 0.22
 const SLOWEST := 0.36          # look speed left when dead on target at full strength
+const SCOPE_SLOWEST := 0.8      # the same through a scope
 const FOLLOW := 0.75           # share of the target's motion that is matched at full strength
 const FOLLOW_MAX := 1.8        # radians per second
 const SEE_EVERY := 0.12
@@ -34,7 +36,7 @@ func reset() -> void:
 
 ## targets: [[node, point: Vector3, radius: float], ...]; see: func(point) -> bool; active: a stick is being moved;
 ## zoom: current fov / normal fov; firing: fire is held; turn: where the look stick turns the view (yaw, pitch), length 0 to 1. Returns {slow, yaw, pitch}, with yaw and pitch in radians to add this tick.
-func step(from: Vector3, yaw: float, pitch: float, targets: Array, see: Callable, active: bool, aiming: bool, zoom: float, delta: float, firing := false, turn := Vector2.ZERO) -> Dictionary:
+func step(from: Vector3, yaw: float, pitch: float, targets: Array, see: Callable, active: bool, aiming: bool, zoom: float, delta: float, firing := false, turn := Vector2.ZERO, scope := false) -> Dictionary:
 	_t += delta
 	var out := {"slow": 1.0, "yaw": 0.0, "pitch": 0.0}
 	_rest = maxf(0.0, _rest - delta); near_miss = false
@@ -42,6 +44,7 @@ func step(from: Vector3, yaw: float, pitch: float, targets: Array, see: Callable
 	elif firing and not _was_firing and _rest <= 0.0: _snap = SNAP_TIME; _rest = FIRE_REST
 	elif not aiming and not firing: _snap = 0.0
 	_was_aiming = aiming; _was_firing = firing
+	if scope: _snap = 0.0
 	if strength <= 0.0: target = null; return out
 	var cone := (SNAP_CONE if _snap > 0.0 else CONE) * clampf(zoom, 0.25, 1.0)
 	var best := INF; var pick = null; var ang := Vector2.ZERO; var err := Vector2.ZERO; var gap := 0.0; var width := 0.0
@@ -57,7 +60,8 @@ func step(from: Vector3, yaw: float, pitch: float, targets: Array, see: Callable
 		best = score; pick = c[0]; point = c[1]; ang = a; err = e; gap = g; width = w
 	if pick == null: target = null; _snap = maxf(0.0, _snap - delta); return out
 	var near := 1.0 - gap / cone
-	out.slow = lerpf(1.0, SLOWEST, smoothstep(0.0, 1.0, near) * strength)
+	out.slow = lerpf(1.0, SCOPE_SLOWEST if scope else SLOWEST, smoothstep(0.0, 1.0, near) * strength)
+	if scope: target = pick; _last = ang; return out
 	near_miss = gap <= NEAR_MISS * strength * clampf(zoom, 0.25, 1.0)
 	var busy := aiming or firing; var away := maxf(0.0, -turn.dot(err.normalized())); var yield_ := clampf(1.0 - away * 1.6, 0.0, 1.0) # the player always wins
 	if pick == target and (active or busy):

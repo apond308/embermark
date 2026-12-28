@@ -44,6 +44,7 @@ The scripts expect Godot in `/Applications`.
 | `tools/run.sh 110 --headless res://tools/test_ai_nav.tscn` | Unreachable posts, and the walking distance from each base to every post (lopsided maps) |
 | `tools/run.sh 115 --headless --fixed-fps 60 res://tools/test_campaign.tscn -- --speed=8` | Plays a campaign turn from the table through the battle to the result, with its own save file |
 | `tools/run.sh 55 --headless --fixed-fps 60 res://tools/test_core.tscn` | Capture, ticket, spawn and hero rules |
+| `tools/run.sh 58 --headless --fixed-fps 60 res://tools/test_reserves.tscn -- --auto=proving_ground --f=concord,syndicate --bots=12 --tickets=50 --spectate --speed=8` | Plays a battle to the end and checks that the reinforcement counter always matches the soldiers left |
 | `tools/map_shot.sh <map>` | Saves pictures of a world to `shots/` |
 | `tools/view_shot.sh <map ...>` | Six eye-level views of each world in one picture, `shots/view_<map>.png` |
 | `tools/run.sh 30 --headless --script res://tools/test_aim_assist.gd` | Aim assist checks |

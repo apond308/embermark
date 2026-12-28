@@ -13,6 +13,7 @@ const SHOULDER_AIM := Vector3(0.58, 0.08, 1.55)
 const CAM_RADIUS := 0.22
 const AIM_RANGE := 400.0
 const SCOPE_ZOOM := 3.0
+const HURTS_HULLS := 0.5        # aim assist helps onto vehicles only with weapons that keep at least this share of their damage
 const TAP_TIME := 0.22
 const SHOT_TIME := 9.0                         # seconds per cinematic shot
 const SETTINGS := "res://scripts/ui/settings.gd"
@@ -175,17 +176,20 @@ func _assist(stick: Vector2, delta: float) -> Dictionary:
 	if not using_pad or not has_player() or assist.strength <= 0.0: assist.reset(); return {}
 	var u = match_node.player; var list := []
 	var from := camera.global_position; var fwd := camera_forward()
+	var w: Dictionary = u.current_weapon() if u.vehicle == null else {}      # vehicle guns all hurt vehicles
 	for e in match_node.units:
 		if not is_instance_valid(e) or not e.alive or e.cloaked or e.vehicle != null or not _is_enemy(e): continue
 		var p: Vector3 = e.eye_pos() - Vector3.UP * 0.4; var to := p - from
 		if to.length_squared() < ASSIST_RANGE * ASSIST_RANGE and to.normalized().dot(fwd) > 0.95: list.append([e, p, float(e.def.radius)])
 	for v in match_node.vehicles:
+		if not w.is_empty() and float(w.def.vs_vehicle) < HURTS_HULLS: break      # no help onto what this weapon barely scratches
 		if not is_instance_valid(v) or not v.alive or not _is_enemy(v) or v.seats.all(func(s): return s == null): continue
 		var p: Vector3 = v.global_position + Vector3.UP * float(v.def.size.y) * 0.5; var to := p - from
 		if to.length_squared() < ASSIST_RANGE * ASSIST_RANGE and to.normalized().dot(fwd) > 0.93: list.append([v, p, float(v.def.size.x) * 0.4])
 	var eye: Vector3 = u.eye_pos()
 	return assist.step(from, view_yaw, view_pitch, list, func(p): return match_node.combat.line_of_sight(eye, p),
-		stick != Vector2.ZERO or _move_vec().length() > 0.2, _held("aim"), _look_scale(), delta, _held("fire"), Vector2(-stick.x, stick.y * (-1.0 if _invert else 1.0)))
+		stick != Vector2.ZERO or _move_vec().length() > 0.2, _held("aim"), _look_scale(), delta, _held("fire"), Vector2(-stick.x, stick.y * (-1.0 if _invert else 1.0)),
+		_held("aim") and not w.is_empty() and float(w.def.zoom) >= SCOPE_ZOOM)
 
 ## Shift is held; a stick click starts a sprint that lasts until you stop, aim or fire.
 func _sprint_held() -> bool:
