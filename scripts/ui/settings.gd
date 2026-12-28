@@ -3,7 +3,8 @@ extends "res://scripts/ui/screen.gd"
 ##   const Settings = preload/load("res://scripts/ui/settings.gd"); Settings.value("sensitivity"); Settings.apply(get_tree())
 const PATH := "user://settings.cfg"
 const DEFAULTS := {"volume_master": 0.8, "volume_sfx": 0.9, "volume_music": 0.6, "sensitivity": 1.0, "invert_y": false, "fov": 75.0,
-	"shadows": 2, "fullscreen": false, "vsync": true, "screen_shake": 1.0, "enemy_marks": true}
+	"shadows": 2, "fullscreen": false, "vsync": true, "screen_shake": 1.0, "enemy_marks": true,
+	"aim_assist": 0.8, "pad_sensitivity": 1.0, "rumble": true}
 static var _cache := {}
 static var version := 0 ## bumps on every change; poll it to know when to re-read
 
@@ -42,7 +43,7 @@ static func apply(tree: SceneTree) -> void:
 		1: vp.positional_shadow_atlas_size = 1024; RenderingServer.directional_shadow_atlas_set_size(2048, true)
 		_: vp.positional_shadow_atlas_size = 2048; RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	for sun in tree.root.find_children("Sun", "DirectionalLight3D", true, false): sun.shadow_enabled = int(s.shadows) > 0
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and not OS.has_environment("NOFOCUS"): # background tests keep their own window
 		var fs := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 		if fs != bool(s.fullscreen): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if s.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if s.vsync else DisplayServer.VSYNC_DISABLED)
@@ -61,6 +62,8 @@ static func controls_panel(compact := false) -> Control:
 	_slide(v, "Overall", "volume_master", 0, 1, 0.01, _pct); _slide(v, "Effects", "volume_sfx", 0, 1, 0.01, _pct); _slide(v, "Music", "volume_music", 0, 1, 0.01, _pct)
 	_head(v, "Aim")
 	_slide(v, "Sensitivity", "sensitivity", 0.2, 3.0, 0.05, func(x): return "%.2f" % x); _check(v, "Invert vertical", "invert_y")
+	_head(v, "Controller")
+	_slide(v, "Aim assist", "aim_assist", 0, 1, 0.05, func(x): return "Off" if x < 0.01 else _pct(x)); _slide(v, "Stick speed", "pad_sensitivity", 0.3, 2.5, 0.05, func(x): return "%.2f" % x); _check(v, "Vibration", "rumble")
 	_head(v, "Picture")
 	_slide(v, "Field of view", "fov", 60, 100, 1, func(x): return "%d" % int(x))
 	_slide(v, "Camera shake", "screen_shake", 0, 1, 0.05, _pct)
@@ -68,15 +71,17 @@ static func controls_panel(compact := false) -> Control:
 	var seg := Kit.segmented(["Off", "Medium", "High"], int(value("shadows")), func(i): put("shadows", i); apply(row.get_tree())); seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(seg)
 	_check(v, "Full screen", "fullscreen"); _check(v, "Match display refresh", "vsync"); _check(v, "Show post markers in view", "enemy_marks")
 	if not compact:
-		var right := PanelContainer.new(); right.custom_minimum_size.x = 400; right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; row.add_child(right)
+		var right := PanelContainer.new(); right.custom_minimum_size.x = 560; right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; row.add_child(right)
 		var k := Kit.vbox(6); right.add_child(k); _head(k, "Controls")
 		for p in CONTROLS:
 			var h := Kit.hbox(12); k.add_child(h)
-			var a := Kit.label(p[0], 16, Kit.CHALK, "bold"); a.custom_minimum_size.x = 168; h.add_child(a); h.add_child(Kit.label(p[1], 16))
+			var a := Kit.label(p[0], 16, Kit.CHALK, "bold"); a.custom_minimum_size.x = 130; h.add_child(a); var t := Kit.label(p[1], 16); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(t); var j := Kit.label(p[2], 16, Kit.CHALK, "bold"); j.custom_minimum_size.x = 140; h.add_child(j)
 	return row
 
-const CONTROLS := [["W A S D", "Move"], ["Shift", "Sprint"], ["Space", "Jump, or climb in the air"], ["C or Ctrl", "Crouch, roll while sprinting"], ["Left mouse", "Fire"], ["Right mouse", "Aim"],
-	["R", "Reload"], ["G", "Throw charge"], ["F", "Ability"], ["E", "Enter or leave a vehicle"], ["1, 2 or wheel", "Change weapon"], ["V", "First or third person"], ["M", "Map"], ["Tab", "Scoreboard"], ["Esc", "Pause"]]
+## keyboard and mouse, action, controller (Xbox names)
+const CONTROLS := [["W A S D", "Move", "Left stick"], ["Mouse", "Look", "Right stick"], ["Left mouse", "Fire", "RT"], ["Right mouse", "Aim", "LT"], ["Shift", "Sprint", "Left stick click"],
+	["Space", "Jump, or climb in the air", "A"], ["C or Ctrl", "Crouch, roll while sprinting", "B"], ["R", "Reload", "X"], ["E", "Enter or leave a vehicle", "Y"], ["F", "Ability", "LB"],
+	["G", "Throw charge", "RB"], ["1, 2 or wheel", "Change weapon", "D-pad sides"], ["V", "First or third person", "Right stick click"], ["M", "Map", "D-pad up"], ["Tab", "Scoreboard", "Back"], ["Esc", "Pause", "Start"]]
 
 static func _pct(x: float) -> String: return "%d%%" % roundi(x * 100)
 static func _head(v: Control, t: String) -> void: v.add_child(Kit.label(t, 21, Kit.CHALK, "title"))

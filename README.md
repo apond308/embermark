@@ -35,7 +35,7 @@ You need [Godot 4.8](https://godotengine.org/download) (standard build). It has 
 | Fire / aim | Left / right mouse | RT / LT |
 | Jump | Space | A |
 | Crouch, or roll while sprinting | C or Ctrl | B |
-| Sprint | Shift | Left stick click |
+| Sprint | Shift (hold) | Left stick click (keeps going until you stop, aim or fire) |
 | Reload | R | X |
 | Grenade | G | RB |
 | Ability | F | LB |
@@ -46,10 +46,14 @@ You need [Godot 4.8](https://godotengine.org/download) (standard build). It has 
 | Scoreboard | Tab | Back |
 | Pause | Esc | Start |
 
+Controllers have **aim assist**: aim slows near enemies, partly follows a moving target, and eases onto a nearby enemy when you pull the
+aim trigger. It never works through walls or bends shots, and it is off while you use a mouse. Change its strength, the stick speed and
+vibration under **Settings > Controller**.
+
 ## Known issues
 
 - **Balance:** the Ferrum Syndicate loses most matches, and posts change hands too rarely after the opening minute.
-- **Input and sound** have been tested by scripts but not yet by a person playing.
+- **Controllers and aim assist** have been tested with simulated input, not yet with a physical controller.
 - **Campaign:** a campaign battle has not been played from start to finish.
 - **On exit,** Godot may print "ObjectDB instances were leaked". The cause has not been traced.
 

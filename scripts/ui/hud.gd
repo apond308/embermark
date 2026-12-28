@@ -234,6 +234,7 @@ func _soldier_panel(u: Object) -> void:
 		var g := a + Vector2(72, 0); draw_circle(g, 31, Color(Kit.TABLE, 0.75)); draw_arc(g, 28, 0, TAU, 40, Color(Kit.EDGE, 0.9), 2, true); var has := int(u.grenades) > 0; draw_circle(g + Vector2(-5, 2), 9, Kit.BRASS if has else Kit.FAINT); draw_line(g + Vector2(-1, -7), g + Vector2(5, -13), Kit.HOT if has else Kit.FAINT, 3); Kit.text(self, g + Vector2(14, 9), str(int(u.grenades)), 22, Kit.CHALK if has else Kit.FAINT, "num", 1, 4); _key(g + Vector2(0, 38), "G")
 
 func _key(c: Vector2, k: String) -> void:
+	k = _pad_name(k)
 	var w := maxf(18.0, Kit.font("bold").get_string_size(k, 0, -1, 12).x + 10); draw_colored_polygon(Kit.cut_rect(Rect2(c - Vector2(w / 2, 9), Vector2(w, 17)), 4), Color(Kit.PLANK, 0.95)); Kit.outline(self, Kit.cut_rect(Rect2(c - Vector2(w / 2, 9), Vector2(w, 17)), 4), Kit.EDGE, 1); Kit.text(self, c + Vector2(0, 4), k, 12, Kit.CHALK, "bold", 1)
 
 ## Bar cut from segments, with a lagging strip showing what was just lost.
@@ -471,3 +472,9 @@ void fragment(){
 		s.a = max(s.a, smoothstep(0.34, 0.455, r) * 0.45); c = mix(c, s, s.a); c.a = max(c.a, s.a); }
 	COLOR = c;
 }"
+
+## Button prompts follow the device in use.
+const PAD_NAMES := {"F": "LB", "G": "RB", "E": "Y", "R": "X", "V": "RS", "M": "Up", "Tab": "Back", "Esc": "Start"}
+func _pad_name(k: String) -> String:
+	var c := _controller()
+	return PAD_NAMES.get(k, k) if c != null and bool(Kit.g(c, "using_pad", false)) else k

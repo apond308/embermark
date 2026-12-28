@@ -41,7 +41,9 @@ The scripts expect Godot in `/Applications`.
 | `HEADLESS=1 tools/smoke.sh` | The same without a window; its fps figures do not measure rendering |
 | `tools/balance.sh` | Full bot matches with faction pairs played from both sides |
 | `tools/map_shot.sh <map>` | Saves pictures of a world to `shots/` |
-| `tools/check.sh <files>` | Parse check |
+| `tools/run.sh 30 --headless --script res://tools/test_aim_assist.gd` | Aim assist checks |
+| `tools/run.sh 50 res://tools/test_pad.tscn -- --auto=proving_ground --class=con_warden --quit=22` | Battle with simulated controller input |
+| `tools/check.sh <files>` | Parse check; reports false errors for scripts that use `Bus` |
 | `tools/run.sh <seconds> <args>` | Runs Godot with a hard time limit |
 
 If a local `.godot_bg` copy of Godot exists, `run.sh` uses it to keep test windows in the background. It is not in the repository, and

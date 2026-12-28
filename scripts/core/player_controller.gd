@@ -16,6 +16,8 @@ const SCOPE_ZOOM := 3.0
 const TAP_TIME := 0.22
 const SHOT_TIME := 9.0                         # seconds per cinematic shot
 const SETTINGS := "res://scripts/ui/settings.gd"
+const AimAssist := preload("res://scripts/core/aim_assist.gd")
+const ASSIST_RANGE := 160.0
 
 var match_node: Node
 var camera: Camera3D
@@ -52,7 +54,13 @@ var _last_vehicle = null
 var _last_unit = null
 var _model_fp := false
 var _shape := SphereShape3D.new()
-var _using_pad := false
+var using_pad := false              ## true while a controller is the device in use
+var assist := AimAssist.new()
+var _pad_id := 0
+var _pad_sens := 1.0
+var _rumble := true
+var _sprint_on := false
+var _sprint_was := false
 var _cine_t := 0.0
 var _cine_kind := 0
 var _cine_unit = null
@@ -103,6 +111,7 @@ func _read_settings() -> void:
 	_settings_version = v if v != null else 0
 	_sens = float(_settings.value("sensitivity")); _invert = bool(_settings.value("invert_y"))
 	_fov = float(_settings.value("fov")); _shake_scale = float(_settings.value("screen_shake"))
+	_pad_sens = float(_settings.value("pad_sensitivity")); _rumble = bool(_settings.value("rumble")); assist.strength = float(_settings.value("aim_assist"))
 
 # --- input ----------------------------------------------------------------------------------------------------------
 
@@ -115,14 +124,20 @@ func _update_mouse_capture() -> void:
 	var want := Input.MOUSE_MODE_CAPTURED if _wants_mouse() else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want: Input.mouse_mode = want
 
+## Which device is in use, seen before menus can swallow the event.
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.4): using_pad = true; _pad_id = e.device
+	elif e is InputEventKey or e is InputEventMouseButton or (e is InputEventMouseMotion and e.screen_relative.length() > 2.0): using_pad = false
+
+func _buzz(weak: float, strong: float, seconds: float) -> void:
+	if using_pad and _rumble: Input.start_joy_vibration(_pad_id, clampf(weak, 0, 1), clampf(strong, 0, 1), seconds)
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
-		_using_pad = false
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var s := MOUSE_SCALE * _sens * _look_scale()
 			_look(-e.screen_relative.x * s, -e.screen_relative.y * s * (-1.0 if _invert else 1.0))
 		return
-	if e is InputEventJoypadMotion and absf(e.axis_value) > 0.4: _using_pad = true
 	if ui_blocked: return
 	if e.is_action_pressed("toggle_view"): first_person = not first_person
 	elif e.is_action_pressed("weapon_1"): _weapon_req = 0
@@ -147,12 +162,38 @@ func _look(dyaw: float, dpitch: float) -> void:
 
 func _pad_look(delta: float) -> void:
 	var v := Input.get_vector("look_left", "look_right", "look_down", "look_up")
-	if v == Vector2.ZERO: return
+	var help := _assist(v, delta)
+	if v == Vector2.ZERO and help.is_empty(): return
 	var k := v.length()                  # soft centre, quick edge
-	# slow down gently across a target so a stick can stay on it
-	var sticky := 0.55 if _using_pad and _is_enemy(aim_target) else 1.0
-	var s := k * _sens * _look_scale() * sticky * delta
+	var s := k * _pad_sens * _look_scale() * float(help.get("slow", 1.0)) * delta
+	if not help.is_empty(): _look(help.yaw, help.pitch)
 	_look(-v.x * s * PAD_YAW_SPEED, v.y * s * PAD_PITCH_SPEED * (-1.0 if _invert else 1.0))
+
+## Aim assist for this tick, or {} when it does not apply (mouse, spectating, switched off).
+func _assist(stick: Vector2, delta: float) -> Dictionary:
+	if not using_pad or not has_player() or assist.strength <= 0.0: assist.reset(); return {}
+	var u = match_node.player; var list := []
+	var from := camera.global_position; var fwd := camera_forward()
+	for e in match_node.units:
+		if not is_instance_valid(e) or not e.alive or e.cloaked or e.vehicle != null or not _is_enemy(e): continue
+		var p: Vector3 = e.eye_pos() - Vector3.UP * 0.4; var to := p - from
+		if to.length_squared() < ASSIST_RANGE * ASSIST_RANGE and to.normalized().dot(fwd) > 0.95: list.append([e, p, float(e.def.radius)])
+	for v in match_node.vehicles:
+		if not is_instance_valid(v) or not v.alive or not _is_enemy(v) or v.seats.all(func(s): return s == null): continue
+		var p: Vector3 = v.global_position + Vector3.UP * float(v.def.size.y) * 0.5; var to := p - from
+		if to.length_squared() < ASSIST_RANGE * ASSIST_RANGE and to.normalized().dot(fwd) > 0.93: list.append([v, p, float(v.def.size.x) * 0.4])
+	var eye: Vector3 = u.eye_pos()
+	return assist.step(from, view_yaw, view_pitch, list, func(p): return match_node.combat.line_of_sight(eye, p),
+		stick != Vector2.ZERO or _move_vec().length() > 0.2, _held("aim"), _look_scale(), delta)
+
+## Shift is held; a stick click starts a sprint that lasts until you stop, aim or fire.
+func _sprint_held() -> bool:
+	var down := _held("sprint")
+	if not using_pad: _sprint_on = false; _sprint_was = down; return down
+	if down and not _sprint_was: _sprint_on = not _sprint_on
+	_sprint_was = down
+	if _move_vec().y < 0.35 or _held("aim") or _held("fire"): _sprint_on = false
+	return _sprint_on
 
 func _is_enemy(n) -> bool:
 	return n != null and is_instance_valid(n) and n.get("team") != null and n.team != int(match_node.cfg.player_team)
@@ -212,7 +253,7 @@ func _walk(u) -> void:
 	u.yaw = yaw; u.pitch = pitch
 	var c: Dictionary = u.cmd
 	c.move = _move_vec().rotated(yaw - view_yaw) if absf(yaw - view_yaw) < 1.0 else _move_vec()
-	c.jump = _held("jump"); c.sprint = _held("sprint"); c.crouch = _crouch_held(u)
+	c.jump = _held("jump"); c.sprint = _sprint_held(); c.crouch = _crouch_held(u)
 	c.fire = _held("fire"); c.aim = _held("aim"); c.reload = _held("reload"); c.grenade = _held("grenade")
 	c.ability = _held("ability"); c.use = _held("use")
 	c.weapon = _weapon_req; _weapon_req = -1
@@ -249,6 +290,7 @@ func _on_spawned(u) -> void:
 	view_yaw = u.yaw; view_pitch = -0.05
 	_boom = 0.3; _crouch_toggle = false; _weapon_req = -1; _model_fp = false; _last_unit = u; _last_vehicle = null
 	_eye_h = float(u.def.height) * 0.91
+	assist.reset(); _sprint_on = false
 
 func _on_killed(u, _killer, _weapon) -> void:
 	if not u.is_player: return
@@ -256,7 +298,8 @@ func _on_killed(u, _killer, _weapon) -> void:
 	_shake = maxf(_shake, 0.5); scoped = false
 
 func _on_damaged(u, amount, _attacker, _weapon, _pos) -> void:
-	if u == match_node.player: _shake = minf(1.0, _shake + clampf(float(amount) / 90.0, 0.05, 0.4))
+	if u == match_node.player:
+		_shake = minf(1.0, _shake + clampf(float(amount) / 90.0, 0.05, 0.4)); _buzz(0.3, clampf(float(amount) / 60.0, 0.2, 0.9), 0.16)
 
 func _on_shot(shooter, weapon_id, _pos, _dir_v) -> void:
 	var u = match_node.player
@@ -266,11 +309,13 @@ func _on_shot(shooter, weapon_id, _pos, _dir_v) -> void:
 	if w.is_empty() or w.kind == "melee" or w.kind == "beam": return
 	var heavy := clampf(float(w.damage) * float(w.pellets) / 90.0, 0.08, 1.0)
 	_kick += Vector2(randf_range(-0.35, 0.35), 1.0) * heavy * 0.022
-	_shake = minf(1.0, _shake + heavy * 0.16)
+	_shake = minf(1.0, _shake + heavy * 0.16); _buzz(0.12 + heavy * 0.4, heavy * 0.8, 0.07 + heavy * 0.12)
 
 func _on_explosion(pos, radius, _color, _attacker) -> void:
 	var d: float = camera.global_position.distance_to(pos)
-	_shake = minf(1.0, _shake + clampf(1.0 - d / (float(radius) * 5.0), 0.0, 1.0) * 0.7)
+	var near := clampf(1.0 - d / (float(radius) * 5.0), 0.0, 1.0)
+	_shake = minf(1.0, _shake + near * 0.7)
+	if near > 0.05: _buzz(near * 0.5, near, 0.3)
 
 func _on_landed(u, speed) -> void:
 	if u == match_node.player: _kick.y -= clampf(float(speed) / 200.0, 0.0, 0.09)
