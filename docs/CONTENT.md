@@ -21,15 +21,15 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 ## Verdant Concord
 
-*Home world: Drowned Timberline. Dig in: Take 15 percent less damage while crouched.* Winter militia from a dying timber world. Charred ironwood plate, oilcloth and frost. They do not retreat, because nothing is left behind them.
+*Home world: Drowned Timberline. Dig in: Take 25 percent less damage while crouched.* Winter militia from a dying timber world. Charred ironwood plate, oilcloth and frost. They do not retreat, because nothing is left behind them.
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Warden | assault | 125 | 6.2 | Amber Repeater | medkit (18 s) | Line infantry of the last timber towns. |
-| Thornlobber | breacher | 120 | 5.6 | Thorn Mortar | mine (14 s) | Cracks hulls with hardened thorns. |
-| Longbough | marksman | 90 | 6.2 | Longbough Rifle | scan (20 s) | Patient canopy hunter. |
-| Grafter | support | 130 | 6.0 | Sporecaster | repair turret (25 s) | Grows sentries and mends hulls. |
-| Skyseed | special | 120 | 6.6 | Hornet Vine | hover (8 s) | Rides samara wings over the line. |
+| Warden | assault | 132 | 6.2 | Amber Repeater | medkit (18 s) | Line infantry of the last timber towns. |
+| Thornlobber | breacher | 127 | 5.6 | Thorn Mortar | mine (14 s) | Cracks hulls with hardened thorns. |
+| Longbough | marksman | 95 | 6.2 | Longbough Rifle | scan (20 s) | Patient canopy hunter. |
+| Grafter | support | 136 | 6.0 | Sporecaster | repair turret (25 s) | Grows sentries and mends hulls. |
+| Skyseed | special | 126 | 6.6 | Hornet Vine | hover (8 s) | Rides samara wings over the line. |
 | Grandmother Marrow | hero | 1000 | 6.6 | Root Maul | shockwave (8 s) | The oldest orchard-keeper, walking inside a living tree-frame. |
 | Tansy Vole | hero | 650 | 7.8 | Seedstorm Bow | hover (5 s) | Smuggler-archer who never lands twice in one place. |
 
@@ -45,11 +45,11 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Riveter | assault | 130 | 6.2 | Rivet Gun | ammo crate (18 s) | Shift-worker with a grudge. |
-| Slagger | breacher | 130 | 5.7 | Slag Lobber | mine (14 s) | Pours molten slag on armour. |
-| Surveyor | marksman | 90 | 6.1 | Core-Sample Rifle | scan (20 s) | Reads the ground, then the wind. |
-| Foreman | support | 120 | 6.1 | Scrap Blunderbuss | repair turret (25 s) | Keeps machines and crews running. |
-| Driller | special | 190 | 5.2 | Rotary Spitter | shield wall (16 s) | Walking bulkhead with a rotary spitter. |
+| Riveter | assault | 142 | 6.2 | Rivet Gun | ammo crate (18 s) | Shift-worker with a grudge. |
+| Slagger | breacher | 141 | 5.7 | Slag Lobber | mine (14 s) | Pours molten slag on armour. |
+| Surveyor | marksman | 98 | 6.1 | Core-Sample Rifle | scan (20 s) | Reads the ground, then the wind. |
+| Foreman | support | 131 | 6.1 | Scrap Blunderbuss | repair turret (25 s) | Keeps machines and crews running. |
+| Driller | special | 196 | 5.2 | Rotary Spitter | shield wall (16 s) | Walking bulkhead with a rotary spitter. |
 | Kessa Brandt | hero | 700 | 7.2 | Twin Arc Welders | dash (4 s) | Strike leader with a welding arc in each hand. |
 | Old Nine | hero | 1000 | 6.0 | Piledriver Fist | shield wall (10 s) | A loader rig whose pilot left. It kept working. |
 
@@ -105,11 +105,11 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Sporeguard | assault | 122 | 6.2 | Seedcase Rifle | medkit (18 s) | Remembers every battle the forest has lost. |
-| Rotbringer | breacher | 122 | 5.6 | Rot Mortar | mine (14 s) | Steel is only slow food. |
-| Stillcap | marksman | 90 | 6.2 | Dart Rifle | scan (20 s) | Can stand unmoving for a season. |
-| Threadmother | support | 118 | 6.0 | Puffcaster | repair turret (25 s) | Knits hulls and wounds with living thread. |
-| Bloomrunner | special | 112 | 6.5 | Burst Pods | heal pulse (16 s) | Bursts into bloom where the line is thinnest. |
+| Sporeguard | assault | 120 | 6.2 | Seedcase Rifle | medkit (18 s) | Remembers every battle the forest has lost. |
+| Rotbringer | breacher | 120 | 5.6 | Rot Mortar | mine (14 s) | Steel is only slow food. |
+| Stillcap | marksman | 88 | 6.2 | Dart Rifle | scan (20 s) | Can stand unmoving for a season. |
+| Threadmother | support | 116 | 6.0 | Puffcaster | repair turret (25 s) | Knits hulls and wounds with living thread. |
+| Bloomrunner | special | 110 | 6.5 | Burst Pods | heal pulse (16 s) | Bursts into bloom where the line is thinnest. |
 | The First Cap | hero | 1000 | 6.2 | Heartwood Maul | shockwave (8 s) | Oldest body in the forest. Every other one is its echo. |
 | Whisper Oru | hero | 680 | 7.4 | Spore Bow | heal pulse (10 s) | The only Mycel ever to keep a secret from the rest. |
 
@@ -125,11 +125,11 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Stoker | assault | 122 | 6.1 | Cinder Gun | ammo crate (18 s) | Keeps the belly hot and the line moving. |
-| Crackpot | breacher | 122 | 5.5 | Crucible Lobber | mine (14 s) | Already cracked once. Not worried. |
-| Glazier | marksman | 90 | 6.1 | Glass Rifle | scan (20 s) | Grinds each lens by hand. |
-| Potter | support | 118 | 5.9 | Shard Gun | repair turret (25 s) | Mends friends with wet clay and patience. |
-| Bulkhead | special | 162 | 5.4 | Bellows Gun | shield wall (16 s) | Was a sea wall. Still thinks like one. |
+| Stoker | assault | 131 | 6.2 | Cinder Gun | ammo crate (18 s) | Keeps the belly hot and the line moving. |
+| Crackpot | breacher | 131 | 5.6 | Crucible Lobber | mine (14 s) | Already cracked once. Not worried. |
+| Glazier | marksman | 96 | 6.2 | Glass Rifle | scan (20 s) | Grinds each lens by hand. |
+| Potter | support | 126 | 6.0 | Shard Gun | repair turret (25 s) | Mends friends with wet clay and patience. |
+| Bulkhead | special | 174 | 5.5 | Bellows Gun | shield wall (16 s) | Was a sea wall. Still thinks like one. |
 | Mother Anvil | hero | 1050 | 5.9 | Hearth Fists | shield wall (10 s) | She lit the first fire on Hesk and has never let it die. |
 | Tam Underglaze | hero | 760 | 6.4 | Kiln Cannon | shockwave (9 s) | Painted with the story of every friend outlived. |
 
@@ -145,11 +145,11 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Kitehand | assault | 110 | 6.6 | Line Carbine | medkit (18 s) | First across every rooftop. |
-| Stormcaller | breacher | 110 | 6.0 | Thunder Pot | mine (14 s) | Sends the weather ahead. |
-| Farsight | marksman | 81 | 6.6 | Cliff Rifle | scan (20 s) | Counts your buttons from the next peak. |
-| Rigger | support | 106 | 6.4 | Spark Reel | repair turret (25 s) | Ties, splices and rewires anything. |
-| Skydancer | special | 101 | 6.9 | Quill Gun | hover (8 s) | The nearest any Aumer has come to flying. |
+| Kitehand | assault | 117 | 6.6 | Line Carbine | medkit (18 s) | First across every rooftop. |
+| Stormcaller | breacher | 117 | 6.0 | Thunder Pot | mine (14 s) | Sends the weather ahead. |
+| Farsight | marksman | 86 | 6.6 | Cliff Rifle | scan (20 s) | Counts your buttons from the next peak. |
+| Rigger | support | 113 | 6.4 | Spark Reel | repair turret (25 s) | Ties, splices and rewires anything. |
+| Skydancer | special | 108 | 6.9 | Quill Gun | hover (8 s) | The nearest any Aumer has come to flying. |
 | Ansa Highwire | hero | 640 | 8.0 | Three-String Bow | hover (5 s) | Crossed the great gorge on a kite string, twice, for a bet. |
 | Old Marshal Quill | hero | 860 | 7.0 | Weather Vane | drag hook (6 s) | Fights with the vane from the first tower. |
 
@@ -165,11 +165,11 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Outrider | assault | 134 | 6.2 | Drover Rifle | medkit (18 s) | Runs at the sound of guns. |
-| Wallbreaker | breacher | 134 | 5.6 | Post Hammer | mine (14 s) | Horns first, questions later. |
-| Grasswatcher | marksman | 99 | 6.2 | Long Drover | scan (20 s) | Sees the wind change before it does. |
-| Millwright | support | 130 | 6.0 | Grain Gun | repair turret (25 s) | Keeps the mills turning and the guns fed. |
-| Charger | special | 123 | 6.5 | Hoof Scatter | dash (6 s) | The front of the stampede. |
+| Outrider | assault | 126 | 6.1 | Drover Rifle | medkit (18 s) | Runs at the sound of guns. |
+| Wallbreaker | breacher | 126 | 5.5 | Post Hammer | mine (14 s) | Horns first, questions later. |
+| Grasswatcher | marksman | 93 | 6.1 | Long Drover | scan (20 s) | Sees the wind change before it does. |
+| Millwright | support | 122 | 5.9 | Grain Gun | repair turret (25 s) | Keeps the mills turning and the guns fed. |
+| Charger | special | 115 | 6.4 | Hoof Scatter | dash (6 s) | The front of the stampede. |
 | Matriarch Boa | hero | 1100 | 6.6 | Mill Shaft | dash (6 s) | Forty daughters, four hundred battles, no patience. |
 | Sunny Two-Rivers | hero | 720 | 7.4 | Horn Bow | scan (10 s) | Smiles, sings, never misses. |
 
@@ -185,11 +185,11 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Listener | assault | 117 | 6.3 | Hum Rifle | medkit (18 s) | Heard you load that. |
-| Undertaker | breacher | 117 | 5.7 | Cave-in Launcher | mine (14 s) | Brings the ceiling to you. |
-| Pindrop | marksman | 86 | 6.3 | Hush Rifle | cloak (18 s) | The last quiet thing you never hear. |
-| Lamplighter | support | 113 | 6.1 | Glow Sprayer | repair turret (25 s) | Lights lamps that only guests need. |
-| Hookhand | special | 108 | 6.7 | Click Coil | drag hook (9 s) | Pulls you into the dark. |
+| Listener | assault | 115 | 6.2 | Hum Rifle | medkit (18 s) | Heard you load that. |
+| Undertaker | breacher | 115 | 5.7 | Cave-in Launcher | mine (14 s) | Brings the ceiling to you. |
+| Pindrop | marksman | 85 | 6.2 | Hush Rifle | cloak (18 s) | The last quiet thing you never hear. |
+| Lamplighter | support | 111 | 6.1 | Glow Sprayer | repair turret (25 s) | Lights lamps that only guests need. |
+| Hookhand | special | 105 | 6.6 | Click Coil | drag hook (9 s) | Pulls you into the dark. |
 | Thousand-Ear Isk | hero | 760 | 6.8 | Resonator | scan (9 s) | Hears the whole planet, and is tired of it. |
 | Gravel Saint | hero | 940 | 6.4 | Bell Chain | shockwave (8 s) | Carved the first hall with bare hands. |
 
@@ -205,11 +205,11 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Page | assault | 122 | 6.2 | Punch Rifle | ammo crate (18 s) | Runs errands under heavy fire. |
-| Redactor | breacher | 122 | 5.6 | Strikeout Tube | mine (14 s) | Removes errors permanently. |
-| Proofreader | marksman | 90 | 6.2 | Fine Print | scan (20 s) | Spots the smallest mistake at 300 metres. |
-| Binder | support | 118 | 6.0 | Glue Beam | repair turret (25 s) | Puts broken things back in order. |
-| Bookend | special | 162 | 5.5 | Card Shredder | shield wall (16 s) | Holds the shelf. Holds the line. |
+| Page | assault | 129 | 6.3 | Punch Rifle | ammo crate (18 s) | Runs errands under heavy fire. |
+| Redactor | breacher | 129 | 5.7 | Strikeout Tube | mine (14 s) | Removes errors permanently. |
+| Proofreader | marksman | 95 | 6.3 | Fine Print | scan (20 s) | Spots the smallest mistake at 300 metres. |
+| Binder | support | 125 | 6.1 | Glue Beam | repair turret (25 s) | Puts broken things back in order. |
+| Bookend | special | 172 | 5.6 | Card Shredder | shield wall (16 s) | Holds the shelf. Holds the line. |
 | Head Librarian Null | hero | 780 | 6.4 | Reading Lamp | heal pulse (10 s) | Has read everything. Recommends surrender. |
 | Volume Nine | hero | 1050 | 6.0 | Hardback Fists | shockwave (8 s) | The one book nobody checked out. |
 
@@ -225,11 +225,11 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Icebreaker | assault | 132 | 5.9 | Pick Rifle | medkit (18 s) | Swings first, shoots second. |
-| Avalanche | breacher | 132 | 5.2 | Snowslide Mortar | mine (14 s) | Starts small. Ends flat. |
-| Whiteout | marksman | 97 | 5.9 | Icicle Rifle | scan (20 s) | Four eyes, one shot. |
-| Thawmaker | support | 127 | 5.7 | Steam Hose | repair turret (25 s) | Warm hands, warm engines. |
-| Landslide | special | 121 | 6.1 | Hail Gun | shockwave (12 s) | The ground knows this one by name. |
+| Icebreaker | assault | 129 | 5.9 | Pick Rifle | medkit (18 s) | Swings first, shoots second. |
+| Avalanche | breacher | 129 | 5.2 | Snowslide Mortar | mine (14 s) | Starts small. Ends flat. |
+| Whiteout | marksman | 95 | 5.9 | Icicle Rifle | scan (20 s) | Four eyes, one shot. |
+| Thawmaker | support | 125 | 5.7 | Steam Hose | repair turret (25 s) | Warm hands, warm engines. |
+| Landslide | special | 119 | 6.1 | Hail Gun | shockwave (12 s) | The ground knows this one by name. |
 | Grandfather Glacier | hero | 1150 | 5.7 | Berg Hammer | shockwave (7 s) | Moves slowly. Has never been stopped. |
 | Yrsa Paidinfull | hero | 820 | 6.4 | Debt Collector | shield wall (10 s) | Carries the ledger. Carries the cannon. |
 
@@ -241,15 +241,15 @@ Generated from `scripts/core/data.gd` by `tools/make_content_doc.gd`. Do not edi
 
 ## The Vask
 
-*Home world: Emberfall. Last ember: Deal 20 percent more damage when below half health.* Obsidian-scaled lizards hatched in volcano ash. They believe the last fire in the galaxy burns under Emberfall, and that they alone may guard it. The rest of the galaxy needs the heat.
+*Home world: Emberfall. Last ember: Deal 25 percent more damage when below half health.* Obsidian-scaled lizards hatched in volcano ash. They believe the last fire in the galaxy burns under Emberfall, and that they alone may guard it. The rest of the galaxy needs the heat.
 
 | Soldier | Role | Health | Speed (m/s) | Weapon | Ability | Notes |
 |---|---|---|---|---|---|---|
-| Ashfang | assault | 120 | 6.4 | Scorch Rifle | medkit (18 s) | Bites. Also shoots. |
-| Magmaw | breacher | 120 | 5.8 | Lava Tube | mine (14 s) | Drinks from the caldera. |
-| Smokescale | marksman | 88 | 6.4 | Cinder Rifle | cloak (18 s) | Heat haze with a trigger. |
-| Emberkeeper | support | 116 | 6.2 | Spark Scatter | repair turret (25 s) | Tends the fire, and everyone near it. |
-| Flashtail | special | 110 | 6.7 | Flare Coil | dash (5 s) | Gone before the scorch mark cools. |
+| Ashfang | assault | 124 | 6.4 | Scorch Rifle | medkit (18 s) | Bites. Also shoots. |
+| Magmaw | breacher | 124 | 5.8 | Lava Tube | mine (14 s) | Drinks from the caldera. |
+| Smokescale | marksman | 92 | 6.4 | Cinder Rifle | cloak (18 s) | Heat haze with a trigger. |
+| Emberkeeper | support | 120 | 6.2 | Spark Scatter | repair turret (25 s) | Tends the fire, and everyone near it. |
+| Flashtail | special | 114 | 6.7 | Flare Coil | dash (5 s) | Gone before the scorch mark cools. |
 | Queen Obsidia | hero | 960 | 7.0 | Caldera Sceptre | dash (6 s) | Hatched in an eruption. Took it as a compliment. |
 | Sizzle | hero | 660 | 7.8 | Ember Bow | cloak (8 s) | Smallest of the clutch. The others are gone. |
 

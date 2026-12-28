@@ -52,7 +52,7 @@ vibration under **Settings > Controller**.
 
 ## Known issues
 
-- **Balance:** the twelve races are still being tuned against each other.
+- **Balance:** the twelve races are still being tuned. In bot matches the Aumer Aerie and Ferrum Syndicate have won the least.
 - **Controllers and aim assist** have been tested with simulated input, not yet with a physical controller.
 - **On exit,** Godot may print "ObjectDB instances were leaked". The cause has not been traced.
 
