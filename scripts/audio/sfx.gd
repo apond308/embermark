@@ -8,7 +8,7 @@ const LOOPS := ["eng_hover", "eng_tracked", "eng_walker", "eng_flyer", "amb_wind
 ## name -> number of variations
 const LIST := {"seed": 3, "rivet": 3, "rifle": 3, "pistol": 2, "sniper": 2, "shotgun": 2, "launcher": 2, "cannon": 2, "chime": 3, "bell": 2, "harpoon": 3, "zap": 3, "beam": 2, "slam": 2, "throw": 1,
 	"boom_small": 2, "boom_big": 2, "hit_world": 3, "hit_metal": 3, "hit_body": 3, "step": 4, "step_metal": 3, "step_glass": 3, "jump": 1, "land": 2, "roll": 1, "reload": 1, "reload_done": 1, "heal": 1,
-	"die_concord": 2, "die_syndicate": 2, "die_choir": 2, "die_tidebound": 2, "ab_place": 1, "ab_wall": 1, "ab_cloak": 1, "ab_dash": 1, "ab_lift": 1, "ab_shock": 1, "ab_scan": 1, "ab_pulse": 1, "ab_hook": 1,
+	"die_concord": 2, "die_syndicate": 2, "die_choir": 2, "die_tidebound": 2, "die_mycel": 2, "die_kiln": 2, "die_aumer": 2, "die_tarrow": 2, "die_nhar": 2, "die_curate": 2, "die_thulen": 2, "die_vask": 2, "ab_place": 1, "ab_wall": 1, "ab_cloak": 1, "ab_dash": 1, "ab_lift": 1, "ab_shock": 1, "ab_scan": 1, "ab_pulse": 1, "ab_hook": 1,
 	"door": 1, "wreck": 1, "ui_hover": 1, "ui_click": 1, "ui_back": 1, "ui_deny": 1, "ui_deploy": 1, "ui_hit": 1, "ui_kill": 1, "won_post": 1, "lost_post": 1, "horn_hero": 1, "notice": 1, "low": 1, "heart": 1,
 	"eng_hover": 1, "eng_tracked": 1, "eng_walker": 1, "eng_flyer": 1, "amb_wind": 1, "amb_sea": 1, "amb_cave": 1, "amb_machine": 1, "amb_night": 1, "amb_station": 1}
 ## dB offset of 3D sounds
@@ -39,7 +39,7 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	load("res://scripts/ui/settings.gd").ensure_buses()
 	for i in POOL:
-		var p := AudioStreamPlayer3D.new(); p.bus = "Sfx"; p.max_distance = MAX_DIST; p.unit_size = 9.0; p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; p.attenuation_filter_cutoff_hz = 3800.0; p.attenuation_filter_db = -22.0; p.max_db = 6.0; p.panning_strength = 1.1; add_child(p); _players.append(p)
+		var p := AudioStreamPlayer3D.new(); p.bus = "Sfx"; p.max_distance = MAX_DIST; p.unit_size = 9.0; p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; p.attenuation_filter_cutoff_hz = 9000.0; p.attenuation_filter_db = -9.0; p.max_db = 6.0; p.panning_strength = 1.1; add_child(p); _players.append(p)
 	_prio.resize(POOL)
 	for i in 8: var p := AudioStreamPlayer.new(); p.bus = "UI"; add_child(p); _ui.append(p)
 	_amb = AudioStreamPlayer.new(); _amb.bus = "Sfx"; _amb.volume_db = -60; add_child(_amb)
@@ -137,7 +137,7 @@ func _on_reload(u, wid) -> void:
 func _on_step(u) -> void:
 	if not _ok(u): return
 	var k := "step"; var f: String = str(u.get("faction"))
-	if f == "syndicate" or f == "tidebound": k = "step_metal"
+	if f == "syndicate" or f == "curate": k = "step_metal"
 	elif f == "choir": k = "step_glass"
 	at(k, u.global_position, 0.8 if _mine(u) else 0.3, 0.1, -3.0 if u.crouching else (5.0 if u.is_hero else 0.0))
 func _on_jump(u) -> void: if _ok(u): at("jump", u.global_position, 0.6)
@@ -203,86 +203,107 @@ func _tend_heart(d: float) -> void:
 static func make(n: String, v: int) -> AudioStreamWAV:
 	var r := 32000; var q := 22050; var sd := hash(n) % 9000 + v * 101; var j := 1.0 + (v - 1) * 0.045; var b: PackedFloat32Array
 	match n:
-		"seed": # frozen timber splitting, then a sap-slug leaving
-			b = S.buffer(0.26, r); S.modal(b, r, 0, [[430 * j, 0.05, 0.7], [1180 * j, 0.035, 0.5], [2260 * j, 0.02, 0.35]]); S.noise(b, r, 0, 0.2, 1.3, 0.09, 3200, 900, 0.8, 1, 0.0005, sd); S.tone(b, r, 0, 0.12, 0.8, 0.09, 190 * j, 85, 0.02); return S.finish(b, r, 0.9, 1.8)
-		"rivet": # pneumatic ram: thud, plate ring, bleed of air
-			b = S.buffer(0.3, r); S.tone(b, r, 0, 0.12, 1.1, 0.08, 150 * j, 62, 0.015, 1); S.modal(b, r, 0.004, [[870 * j, 0.09, 0.35], [2130 * j, 0.06, 0.28], [3410 * j, 0.04, 0.2]]); S.noise(b, r, 0, 0.06, 1.2, 0.04, 2400, 1500, 0.7, 1, 0.0005, sd); S.noise(b, r, 0.03, 0.26, 0.3, 0.2, 5200, 3000, 0.7, 2, 0.01, sd + 1); return S.finish(b, r, 0.9, 2.0)
+		"seed": # dry timber crack with a hard snap
+			b = S.buffer(0.26, r); S.noise(b, r, 0, 0.03, 2.2, 0.02, 5200, 3600, 0.6, 1, 0.0003, sd); S.noise(b, r, 0, 0.2, 1.5, 0.09, 2700 * j, 1100, 0.55, 1, 0.0005, sd + 1); S.noise(b, r, 0, 0.12, 1.2, 0.08, 420, 180, 0.6, 0, 0.0005, sd + 2); S.grains(b, r, 0.01, 0.1, 160, 0.5, 2200, 5200, 0.006, sd); return S.finish(b, r, 0.9, 2.2)
+		"rivet": # pneumatic ram: slap, thud, bleed of air
+			b = S.buffer(0.3, r); S.noise(b, r, 0, 0.03, 2.2, 0.02, 4600, 3000, 0.6, 1, 0.0003, sd); S.noise(b, r, 0, 0.16, 1.8, 0.08, 1900 * j, 700, 0.6, 1, 0.0005, sd + 1); S.noise(b, r, 0, 0.12, 1.6, 0.09, 360, 140, 0.6, 0, 0.0005, sd + 2); S.noise(b, r, 0.03, 0.26, 0.3, 0.2, 4800, 3000, 0.7, 2, 0.01, sd + 3); return S.finish(b, r, 0.9, 2.2)
 		"rifle":
-			b = S.buffer(0.32, r); S.noise(b, r, 0, 0.3, 1.6, 0.13, 3800, 600, 0.7, 1, 0.0004, sd); S.noise(b, r, 0, 0.3, 1.0, 0.24, 700, 260, 0.7, 0, 0.001, sd + 3); S.tone(b, r, 0, 0.1, 0.9, 0.07, 220 * j, 70, 0.012); return S.finish(b, r, 0.9, 2.4)
-		"pistol": b = S.buffer(0.2, r); S.noise(b, r, 0, 0.18, 1.5, 0.08, 3000 * j, 1100, 0.9, 1, 0.0004, sd); S.tone(b, r, 0, 0.08, 0.7, 0.06, 260 * j, 110, 0.012); S.modal(b, r, 0.03, [[1900 * j, 0.03, 0.2]]); return S.finish(b, r, 0.9, 2.0)
+			b = S.buffer(0.32, r); S.noise(b, r, 0, 0.3, 1.6, 0.13, 3800, 600, 0.7, 1, 0.0004, sd); S.noise(b, r, 0, 0.3, 1.0, 0.24, 700, 260, 0.7, 0, 0.001, sd + 3); S.tone(b, r, 0, 0.1, 0.8, 0.07, 130 * j, 60, 0.008); return S.finish(b, r, 0.9, 2.4)
+		"pistol": b = S.buffer(0.2, r); S.noise(b, r, 0, 0.18, 1.7, 0.08, 3200 * j, 1100, 0.6, 1, 0.0004, sd); S.noise(b, r, 0, 0.09, 1.1, 0.06, 420, 200, 0.6, 0, 0.0005, sd + 1); S.modal(b, r, 0.03, [[2900 * j, 0.02, 0.15]]); return S.finish(b, r, 0.9, 2.2)
 		"sniper": # one hard crack that rolls away across open ground
 			b = S.buffer(1.5, q); S.noise(b, q, 0, 0.12, 2.4, 0.06, 3400, 1500, 0.7, 1, 0.0003, sd); S.tone(b, q, 0, 0.3, 1.3, 0.2, 170 * j, 44, 0.03); S.noise(b, q, 0.01, 1.4, 0.8, 1.0, 1100, 180, 0.7, 0, 0.002, sd + 5); S.echo(b, q, 0.19, 0.34, 0.6); return S.finish(b, q, 0.95, 2.4)
-		"shotgun": b = S.buffer(0.7, q); S.noise(b, q, 0, 0.65, 1.9, 0.32, 2300, 260, 0.6, 0, 0.0005, sd); S.noise(b, q, 0, 0.1, 1.2, 0.06, 3300, 2000, 0.8, 1, 0.0004, sd + 1); S.tone(b, q, 0, 0.3, 1.3, 0.18, 130 * j, 45, 0.03); S.modal(b, q, 0.24, [[1250, 0.04, 0.12], [2380, 0.03, 0.1]]); return S.finish(b, q, 0.95, 2.4)
-		"launcher": b = S.buffer(0.7, q); S.tone(b, q, 0, 0.4, 1.4, 0.26, 175 * j, 50, 0.05); S.noise(b, q, 0, 0.6, 0.9, 0.42, 900, 2300, 0.6, 1, 0.012, sd); S.noise(b, q, 0, 0.05, 1.2, 0.04, 1800, 900, 0.7, 1, 0.0005, sd + 2); return S.finish(b, q, 0.92, 1.8)
+		"shotgun": b = S.buffer(0.7, q); S.noise(b, q, 0, 0.65, 1.9, 0.32, 2300, 260, 0.6, 0, 0.0005, sd); S.noise(b, q, 0, 0.1, 1.2, 0.06, 3300, 2000, 0.8, 1, 0.0004, sd + 1); S.tone(b, q, 0, 0.3, 1.3, 0.18, 130 * j, 45, 0.03); return S.finish(b, q, 0.95, 2.4)
+		"launcher": b = S.buffer(0.7, q); S.tone(b, q, 0, 0.2, 1.2, 0.14, 95 * j, 44, 0.012); S.noise(b, q, 0, 0.05, 1.8, 0.04, 2600, 1500, 0.6, 1, 0.0005, sd + 2); S.noise(b, q, 0, 0.6, 1.4, 0.4, 2400, 500, 0.5, 1, 0.002, sd); S.noise(b, q, 0, 0.3, 1.2, 0.2, 500, 180, 0.6, 0, 0.001, sd + 4); return S.finish(b, q, 0.92, 2.2)
 		"cannon": b = S.buffer(1.7, q); S.tone(b, q, 0, 0.9, 1.8, 0.7, 120 * j, 30, 0.07); S.noise(b, q, 0, 1.6, 1.3, 1.1, 1500, 110, 0.6, 0, 0.001, sd); S.noise(b, q, 0, 0.08, 1.8, 0.05, 3000, 1500, 0.7, 1, 0.0004, sd + 1); S.modal(b, q, 0.05, [[210, 0.5, 0.14], [517, 0.35, 0.1]]); S.echo(b, q, 0.23, 0.3, 0.65); return S.finish(b, q, 0.96, 2.6)
-		"chime": # crystal edge struck once, short and dry with a hollow knock below
-			b = S.buffer(0.34, r); S.modal(b, r, 0, [[1470 * j, 0.16, 0.34], [2390 * j, 0.12, 0.3], [4030 * j, 0.07, 0.25], [5710 * j, 0.04, 0.2]]); S.modal(b, r, 0, [[310 * j, 0.07, 1.0]]); S.noise(b, r, 0, 0.05, 0.9, 0.03, 4500, 2600, 0.8, 1, 0.0004, sd); return S.finish(b, r, 0.88, 1.6)
-		"bell": b = S.buffer(1.3, q); S.modal(b, q, 0, [[143 * j, 1.1, 0.9], [327 * j, 0.8, 0.5], [562 * j, 0.6, 0.35], [871 * j, 0.45, 0.25], [1433 * j, 0.3, 0.16]]); S.noise(b, q, 0, 0.5, 0.7, 0.3, 700, 1900, 0.7, 1, 0.005, sd); S.tone(b, q, 0, 0.2, 1.0, 0.14, 160, 52, 0.03); return S.finish(b, q, 0.92, 1.7)
-		"harpoon": # sprung line: thunk, cable shiver, air
-			b = S.buffer(0.34, r); S.tone(b, r, 0, 0.3, 0.8, 0.17, 240 * j, 118 * j, 0.03, 2, 0.001, 2.76, 1.4); S.noise(b, r, 0, 0.2, 0.9, 0.09, 1500, 3800, 0.9, 1, 0.001, sd); S.modal(b, r, 0, [[620 * j, 0.05, 0.6]]); S.tone(b, r, 0, 0.08, 0.7, 0.06, 140, 70, 0.02); return S.finish(b, r, 0.88, 1.8)
+		"chime": # splitting crystal: a hard dry crack over a low knock
+			b = S.buffer(0.3, r); S.noise(b, r, 0, 0.02, 2.4, 0.015, 5000, 4400, 0.7, 2, 0.0003, sd); S.noise(b, r, 0, 0.2, 1.5, 0.1, 4300 * j, 2000, 0.7, 1, 0.0004, sd + 1); S.noise(b, r, 0, 0.12, 1.4, 0.08, 460, 200, 0.6, 0, 0.0005, sd + 2); return S.finish(b, r, 0.88, 2.0)
+		"bell": # slab dropped on stone
+			b = S.buffer(1.1, q); S.noise(b, q, 0, 0.06, 2.0, 0.04, 3200, 1800, 0.6, 1, 0.0004, sd); S.noise(b, q, 0, 0.9, 1.8, 0.5, 1700 * j, 200, 0.6, 0, 0.001, sd + 1); S.tone(b, q, 0, 0.3, 1.2, 0.22, 92 * j, 42, 0.02); S.grains(b, q, 0.05, 0.5, 80, 0.4, 1800, 3400, 0.01, sd); return S.finish(b, q, 0.92, 2.2)
+		"harpoon": # bolt gun: steel slap, sharp crack, short tail
+			b = S.buffer(0.3, r); S.noise(b, r, 0, 0.03, 2.0, 0.02, 5000, 4200, 0.6, 2, 0.0003, sd); S.noise(b, r, 0, 0.24, 1.6, 0.11, 3300 * j, 900, 0.6, 1, 0.0005, sd + 1); S.noise(b, r, 0, 0.12, 1.3, 0.08, 380, 160, 0.6, 0, 0.0005, sd + 2); S.modal(b, r, 0.002, [[2870 * j, 0.03, 0.2], [4630 * j, 0.02, 0.15]]); return S.finish(b, r, 0.9, 2.2)
 		"zap": b = S.buffer(0.24, r); S.grains(b, r, 0, 0.17, 320, 0.9, 700, 5200, 0.012, sd); S.noise(b, r, 0, 0.16, 0.8, 0.09, 4200 * j, 1700, 1.6, 1, 0.0005, sd); S.tone(b, r, 0, 0.12, 0.4, 0.1, 118, 96, 0.05, 1); return S.finish(b, r, 0.85, 2.0)
-		"beam": b = S.buffer(0.2, q); S.noise(b, q, 0, 0.2, 0.9, 0.5, 1500 * j, 1900, 1.4, 1, 0.03, sd); S.tone(b, q, 0, 0.2, 0.35, 0.6, 172 * j, 178, 0.05, 2, 0.03, 1.51, 0.8); return S.finish(b, q, 0.7)
+		"beam": b = S.buffer(0.2, q); S.noise(b, q, 0, 0.2, 0.8, 0.8, 3400 * j, 3400, 0.5, 2, 0.02, sd); S.tone(b, q, 0, 0.2, 0.5, 0.8, 100 * j, 100, 0.05, 1, 0.02); S.grains(b, q, 0, 0.18, 140, 0.4, 2400, 6000, 0.006, sd); return S.finish(b, q, 0.7)
 		"slam": b = S.buffer(0.95, q); S.noise(b, q, 0, 0.16, 0.5, 0.2, 500, 2100, 0.8, 1, 0.09, sd); S.tone(b, q, 0.13, 0.6, 1.9, 0.4, 105 * j, 33, 0.05); S.noise(b, q, 0.13, 0.7, 1.4, 0.4, 1400, 160, 0.6, 0, 0.001, sd + 1); S.grains(b, q, 0.17, 0.6, 60, 0.35, 300, 1700, 0.03, sd); return S.finish(b, q, 0.95, 2.2)
 		"throw": b = S.buffer(0.32, q); S.noise(b, q, 0, 0.3, 1.0, 0.4, 400, 1500, 1.0, 1, 0.1, sd); return S.finish(b, q, 0.7)
 		"boom_small", "boom_big":
 			var big := n == "boom_big"; var L := 2.4 if big else 1.6; b = S.buffer(L, q); S.noise(b, q, 0, 0.06, 2.2, 0.05, 3400, 1600, 0.7, 1, 0.0003, sd); S.tone(b, q, 0, L * 0.7, 2.0, L * 0.42, (92 if big else 125) * j, 26 if big else 36, 0.09); S.noise(b, q, 0, L, 1.8, L * 0.62, 2100, 90, 0.6, 0, 0.001, sd + 1); S.grains(b, q, 0.12, L * 0.7, 70, 0.22, 250, 1900, 0.03, sd + 2); S.echo(b, q, 0.27, 0.26, 0.7); return S.finish(b, q, 0.97, 2.8)
 		"wreck": b = S.buffer(2.6, q); S.tone(b, q, 0, 1.4, 1.9, 0.9, 100, 27, 0.09); S.noise(b, q, 0, 2.5, 1.7, 1.5, 2000, 90, 0.6, 0, 0.001, sd); S.modal(b, q, 0.06, [[181, 1.1, 0.3], [433, 0.8, 0.24], [777, 0.6, 0.18], [1290, 0.5, 0.12]]); S.modal(b, q, 0.55, [[260, 0.6, 0.16], [940, 0.4, 0.12]]); S.grains(b, q, 0.3, 1.8, 45, 0.3, 500, 3200, 0.05, sd); return S.finish(b, q, 0.97, 2.4)
 		"hit_world": b = S.buffer(0.22, r); S.noise(b, r, 0, 0.14, 1.2, 0.06, 1900 * j, 500, 0.7, 1, 0.0004, sd); S.grains(b, r, 0.015, 0.19, 130, 0.4, 700, 3600, 0.009, sd); return S.finish(b, r, 0.8, 1.4)
-		"hit_metal": b = S.buffer(0.42, r); S.modal(b, r, 0, [[940 * j, 0.3, 0.35], [1530 * j, 0.22, 0.32], [2870 * j, 0.15, 0.28], [4400 * j, 0.08, 0.2]]); S.noise(b, r, 0, 0.05, 1.0, 0.03, 3000, 1500, 0.8, 1, 0.0003, sd); return S.finish(b, r, 0.8, 1.3)
-		"hit_body": b = S.buffer(0.2, q); S.tone(b, q, 0, 0.13, 1.2, 0.08, 170 * j, 65, 0.02); S.noise(b, q, 0, 0.12, 1.0, 0.07, 900, 300, 0.7, 0, 0.001, sd); S.modal(b, q, 0, [[640 * j, 0.03, 0.4]]); return S.finish(b, q, 0.8, 1.5)
-		"step": b = S.buffer(0.2, q); S.noise(b, q, 0, 0.09, 1.0, 0.06, 500 * j, 200, 0.6, 0, 0.004, sd); S.grains(b, q, 0.01, 0.15, 230, 0.3, 900, 4200, 0.006, sd); return S.finish(b, q, 0.7)
-		"step_metal": b = S.buffer(0.22, q); S.tone(b, q, 0, 0.1, 1.0, 0.07, 110 * j, 58, 0.02); S.modal(b, q, 0.004, [[510 * j, 0.06, 0.3], [1340 * j, 0.04, 0.2]]); S.grains(b, q, 0.02, 0.13, 120, 0.2, 800, 3000, 0.007, sd); return S.finish(b, q, 0.7)
-		"step_glass": b = S.buffer(0.24, q); S.modal(b, q, 0, [[1820 * j, 0.12, 0.3], [2970 * j, 0.08, 0.2], [430 * j, 0.04, 0.5]]); return S.finish(b, q, 0.6)
+		"hit_metal": # flat clank, no ring
+			b = S.buffer(0.24, r); S.noise(b, r, 0, 0.04, 1.8, 0.025, 4600 * j, 2600, 0.6, 1, 0.0003, sd); S.noise(b, r, 0, 0.18, 1.4, 0.1, 1500 * j, 800, 0.7, 1, 0.0005, sd + 1); S.noise(b, r, 0, 0.1, 1.0, 0.07, 380, 180, 0.6, 0, 0.0005, sd + 2); return S.finish(b, r, 0.8, 1.8)
+		"hit_body": b = S.buffer(0.2, q); S.noise(b, q, 0, 0.05, 1.5, 0.035, 2400 * j, 1200, 0.5, 1, 0.0005, sd); S.noise(b, q, 0, 0.14, 1.6, 0.09, 420 * j, 170, 0.6, 0, 0.001, sd + 1); return S.finish(b, q, 0.8, 1.7)
+		"step": b = S.buffer(0.2, q); S.noise(b, q, 0, 0.1, 1.3, 0.06, 420 * j, 180, 0.5, 0, 0.003, sd); S.noise(b, q, 0.004, 0.12, 0.35, 0.09, 2800, 1700, 0.5, 1, 0.006, sd + 1); S.grains(b, q, 0.01, 0.13, 150, 0.3, 1800, 4600, 0.006, sd); return S.finish(b, q, 0.7)
+		"step_metal": b = S.buffer(0.2, q); S.noise(b, q, 0, 0.11, 1.4, 0.07, 400 * j, 160, 0.5, 0, 0.002, sd); S.noise(b, q, 0.003, 0.06, 0.6, 0.04, 1900 * j, 1100, 0.6, 1, 0.002, sd + 1); S.noise(b, q, 0.03, 0.07, 0.3, 0.05, 3000, 2400, 0.6, 1, 0.004, sd + 2); return S.finish(b, q, 0.7)
+		"step_glass": b = S.buffer(0.2, q); S.noise(b, q, 0, 0.1, 1.2, 0.06, 460 * j, 200, 0.5, 0, 0.002, sd); S.noise(b, q, 0.004, 0.1, 0.5, 0.07, 3400, 2400, 0.6, 2, 0.003, sd + 1); return S.finish(b, q, 0.6)
 		"jump": b = S.buffer(0.2, q); S.noise(b, q, 0, 0.18, 1.0, 0.16, 350, 900, 0.8, 1, 0.02, sd); return S.finish(b, q, 0.6)
 		"land": b = S.buffer(0.3, q); S.tone(b, q, 0, 0.2, 1.3, 0.13, 115 * j, 46, 0.03); S.noise(b, q, 0, 0.18, 0.9, 0.11, 800, 220, 0.6, 0, 0.001, sd); S.grains(b, q, 0.03, 0.2, 90, 0.25, 900, 3000, 0.01, sd); return S.finish(b, q, 0.8, 1.4)
 		"roll": b = S.buffer(0.45, q); S.noise(b, q, 0, 0.42, 1.0, 0.5, 350, 700, 0.7, 1, 0.08, sd); return S.finish(b, q, 0.6)
-		"reload": b = S.buffer(0.34, r); S.modal(b, r, 0.0, [[1180, 0.035, 0.6], [2740, 0.02, 0.4]]); S.noise(b, r, 0.06, 0.12, 0.4, 0.12, 1800, 2600, 1.0, 1, 0.03, sd); S.modal(b, r, 0.2, [[720, 0.05, 0.7], [1960, 0.03, 0.4]]); return S.finish(b, r, 0.7, 1.3)
-		"reload_done": b = S.buffer(0.24, r); S.modal(b, r, 0.0, [[640, 0.05, 0.8], [1610, 0.035, 0.5], [3120, 0.02, 0.3]]); S.modal(b, r, 0.09, [[980, 0.04, 0.6], [2290, 0.025, 0.4]]); return S.finish(b, r, 0.75, 1.3)
-		"heal": b = S.buffer(0.8, q); S.tone(b, q, 0, 0.7, 0.5, 0.7, 196, 247, 0.12, 0, 0.09); S.tone(b, q, 0.12, 0.6, 0.4, 0.6, 294, 330, 0.12, 0, 0.09); S.noise(b, q, 0, 0.7, 0.1, 0.8, 1200, 2400, 0.9, 1, 0.2, sd); return S.finish(b, q, 0.6)
-		"die_concord": b = S.buffer(0.8, q); S.grains(b, q, 0, 0.4, 85, 0.7, 260, 1500, 0.03, sd); S.tone(b, q, 0.05, 0.5, 0.6, 0.35, 172 * j, 88, 0.16, 2, 0.02); S.noise(b, q, 0.25, 0.4, 0.8, 0.24, 500, 150, 0.6, 0, 0.004, sd); return S.finish(b, q, 0.8, 1.4)
+		"reload": # catch, slide, seat
+			b = S.buffer(0.34, r); S.noise(b, r, 0, 0.03, 1.2, 0.02, 3000, 2000, 0.6, 1, 0.0004, sd); S.noise(b, r, 0.06, 0.12, 0.4, 0.12, 2600, 3200, 0.6, 1, 0.03, sd + 1); S.noise(b, r, 0.2, 0.05, 1.5, 0.035, 2000, 1200, 0.6, 1, 0.0004, sd + 2); S.noise(b, r, 0.2, 0.07, 1.0, 0.05, 420, 200, 0.6, 0, 0.0006, sd + 3); return S.finish(b, r, 0.7, 1.4)
+		"reload_done": b = S.buffer(0.2, r); S.noise(b, r, 0, 0.04, 1.4, 0.025, 2600, 1500, 0.6, 1, 0.0004, sd); S.noise(b, r, 0.07, 0.06, 1.7, 0.04, 1900, 1100, 0.6, 1, 0.0004, sd + 1); S.noise(b, r, 0.07, 0.08, 1.0, 0.05, 420, 200, 0.6, 0, 0.0006, sd + 2); return S.finish(b, r, 0.75, 1.4)
+		"heal": # cloth wrap and a soft pressure hiss
+			b = S.buffer(0.6, q); S.noise(b, q, 0, 0.16, 1.0, 0.14, 1800, 2600, 0.6, 1, 0.03, sd); S.noise(b, q, 0.16, 0.4, 0.7, 0.35, 3000, 2400, 0.6, 2, 0.04, sd + 1); return S.finish(b, q, 0.45)
+		"die_concord": b = S.buffer(0.8, q); S.grains(b, q, 0, 0.35, 70, 0.8, 1200, 3800, 0.014, sd); S.noise(b, q, 0, 0.45, 0.9, 0.35, 1500 * j, 600, 0.6, 1, 0.02, sd + 1); S.noise(b, q, 0.28, 0.35, 1.8, 0.2, 420, 150, 0.6, 0, 0.003, sd + 2); return S.finish(b, q, 0.8, 1.6)
 		"die_syndicate": b = S.buffer(1.0, q); S.noise(b, q, 0, 0.75, 0.9, 0.6, 3600, 1100, 0.9, 1, 0.004, sd); S.tone(b, q, 0, 0.4, 0.8, 0.3, 135 * j, 60, 0.12, 1, 0.01); S.modal(b, q, 0.42, [[390, 0.2, 0.5], [890, 0.14, 0.35], [1720, 0.1, 0.2]]); return S.finish(b, q, 0.8, 1.4)
-		"die_choir": b = S.buffer(1.1, r); S.grains(b, r, 0, 0.8, 95, 0.5, 1300, 6200, 0.08, sd); S.modal(b, r, 0, [[392 * j, 0.7, 0.4], [415 * j, 0.7, 0.4]]); S.noise(b, r, 0, 0.08, 1.0, 0.05, 4000, 2000, 0.7, 1, 0.0005, sd); return S.finish(b, r, 0.8, 1.2)
-		"die_tidebound":
-			b = S.buffer(1.0, q); var g := RandomNumberGenerator.new(); g.seed = sd; var t := 0.0
-			while t < 0.75: var f := g.randf_range(180, 520); S.tone(b, q, t, 0.09, 0.5, 0.07, f, f * 1.7, 0.03, 0, 0.008); t += g.randf_range(0.02, 0.075) * (1.0 + t)
-			S.noise(b, q, 0, 0.5, 0.6, 0.4, 700, 250, 0.7, 0, 0.004, sd); return S.finish(b, q, 0.8, 1.3)
-		"ab_place": b = S.buffer(0.5, q); S.modal(b, q, 0, [[340, 0.09, 0.8], [910, 0.06, 0.4]]); S.tone(b, q, 0, 0.12, 0.9, 0.1, 120, 60, 0.02); S.modal(b, q, 0.17, [[760, 0.05, 0.5], [1480, 0.04, 0.35]]); S.modal(b, q, 0.27, [[1020, 0.12, 0.35]]); return S.finish(b, q, 0.8, 1.3)
+		"die_choir": b = S.buffer(1.0, r); S.noise(b, r, 0, 0.1, 1.8, 0.06, 4500, 2600, 0.6, 1, 0.0005, sd); S.noise(b, r, 0.02, 0.6, 0.8, 0.4, 4800, 3600, 0.7, 2, 0.004, sd + 3); S.grains(b, r, 0, 0.6, 80, 0.7, 2800, 5000, 0.012, sd + 1); S.noise(b, r, 0.1, 0.3, 1.2, 0.2, 380, 160, 0.6, 0, 0.003, sd + 2); return S.finish(b, r, 0.8, 1.4)
+		"die_tidebound": # suit seal bursts, cloth and buckles hit the ground
+			b = S.buffer(0.9, q); S.noise(b, q, 0, 0.55, 1.1, 0.4, 5000, 2600, 0.5, 2, 0.003, sd); S.noise(b, q, 0.3, 0.35, 1.9, 0.2, 420, 150, 0.6, 0, 0.003, sd + 1); S.modal(b, q, 0.32, [[2310 * j, 0.07, 0.3], [3870 * j, 0.05, 0.2]]); return S.finish(b, q, 0.8, 1.5)
+		"die_mycel": # dry cap splits, dust puffs out
+			b = S.buffer(0.8, q); S.noise(b, q, 0, 0.06, 1.8, 0.04, 2600 * j, 1500, 0.5, 1, 0.0005, sd); S.noise(b, q, 0.04, 0.6, 0.9, 0.5, 3000, 1500, 0.5, 2, 0.05, sd + 1); S.noise(b, q, 0.25, 0.3, 1.5, 0.2, 420, 160, 0.6, 0, 0.003, sd + 2); return S.finish(b, q, 0.8, 1.4)
+		"die_kiln": # a big pot breaks
+			b = S.buffer(1.0, r); S.noise(b, r, 0, 0.08, 2.0, 0.05, 3400, 1800, 0.6, 1, 0.0004, sd); S.noise(b, r, 0, 0.3, 1.8, 0.2, 500, 160, 0.6, 0, 0.001, sd + 1); S.grains(b, r, 0.02, 0.7, 60, 0.9, 1800, 5200, 0.02, sd); S.modal(b, r, 0.01, [[2140 * j, 0.06, 0.25], [3380 * j, 0.05, 0.2]]); return S.finish(b, r, 0.85, 1.6)
+		"die_aumer": # harsh short cry, then feathers
+			b = S.buffer(0.8, r); S.tone(b, r, 0, 0.22, 0.5, 0.2, 2300 * j, 1700, 0.12, 1, 0.01, 0.13, 1.6); S.noise(b, r, 0, 0.24, 0.8, 0.2, 3600, 2400, 0.6, 1, 0.01, sd); S.noise(b, r, 0.2, 0.5, 0.6, 0.4, 4200, 3000, 0.5, 2, 0.05, sd + 1); S.noise(b, r, 0.3, 0.25, 1.2, 0.15, 420, 170, 0.6, 0, 0.003, sd + 2); return S.finish(b, r, 0.75, 1.4)
+		"die_tarrow": # low bellow and a heavy fall
+			b = S.buffer(1.1, q); S.tone(b, q, 0, 0.5, 0.9, 0.55, 118 * j, 84, 0.25, 2, 0.04, 0.27, 1.2); S.noise(b, q, 0, 0.5, 0.8, 0.5, 900, 500, 0.5, 1, 0.04, sd); S.noise(b, q, 0.48, 0.45, 2.4, 0.25, 360, 120, 0.6, 0, 0.002, sd + 1); return S.finish(b, q, 0.85, 1.6)
+		"die_nhar": # a rattle of dry clicks and a breath
+			b = S.buffer(0.8, r); for i in 7: S.noise(b, r, i * 0.034 * (1.0 + i * 0.12), 0.012, 1.8, 0.01, 4400 * j, 3200, 0.7, 1, 0.0003, sd + i)
+			S.noise(b, r, 0.2, 0.4, 0.6, 0.35, 2800, 1800, 0.5, 2, 0.04, sd + 9); S.noise(b, r, 0.36, 0.25, 1.3, 0.16, 420, 170, 0.6, 0, 0.003, sd + 10); return S.finish(b, r, 0.75, 1.4)
+		"die_curate": # casing drops, card drawers spill
+			b = S.buffer(1.1, r); S.noise(b, r, 0, 0.05, 1.6, 0.03, 3600, 2000, 0.6, 1, 0.0003, sd); S.modal(b, r, 0, [[2210 * j, 0.14, 0.3], [3470 * j, 0.1, 0.25], [5230 * j, 0.06, 0.2]]); S.noise(b, r, 0.02, 0.3, 1.6, 0.18, 480, 170, 0.6, 0, 0.002, sd + 1); for i in 9: S.noise(b, r, 0.2 + i * 0.05, 0.04, 0.7, 0.03, 3800, 2600, 0.5, 2, 0.002, sd + 2 + i)
+			return S.finish(b, r, 0.8, 1.4)
+		"die_thulen": # deep growl into packed snow
+			b = S.buffer(1.2, q); S.tone(b, q, 0, 0.55, 0.9, 0.6, 82 * j, 61, 0.3, 2, 0.05, 0.31, 1.8); S.noise(b, q, 0, 0.55, 0.9, 0.5, 700, 400, 0.5, 1, 0.05, sd); S.noise(b, q, 0.5, 0.45, 2.4, 0.25, 340, 110, 0.6, 0, 0.002, sd + 1); S.grains(b, q, 0.5, 0.35, 170, 0.5, 2000, 5000, 0.008, sd); return S.finish(b, q, 0.85, 1.6)
+		"die_vask": # long hiss, cinders
+			b = S.buffer(1.0, r); S.noise(b, r, 0, 0.8, 1.3, 0.7, 4600, 2600, 0.6, 2, 0.02, sd); S.grains(b, r, 0.1, 0.7, 60, 0.6, 2200, 5200, 0.008, sd); S.noise(b, r, 0.32, 0.3, 1.5, 0.18, 420, 160, 0.6, 0, 0.003, sd + 1); return S.finish(b, r, 0.8, 1.4)
+		"ab_place": b = S.buffer(0.45, q); S.noise(b, q, 0, 0.14, 1.8, 0.09, 460, 170, 0.6, 0, 0.0006, sd); S.noise(b, q, 0, 0.05, 1.3, 0.03, 2200, 1300, 0.6, 1, 0.0005, sd + 1); S.noise(b, q, 0.17, 0.05, 1.2, 0.03, 2600, 1700, 0.6, 1, 0.0005, sd + 2); S.noise(b, q, 0.27, 0.07, 1.4, 0.04, 1800, 1100, 0.6, 1, 0.0005, sd + 3); return S.finish(b, q, 0.8, 1.5)
 		"ab_wall": b = S.buffer(0.9, q); S.noise(b, q, 0, 0.5, 0.7, 0.6, 260, 900, 1.2, 1, 0.12, sd); S.tone(b, q, 0.3, 0.5, 1.3, 0.35, 95, 48, 0.05); S.modal(b, q, 0.3, [[283, 0.4, 0.5], [661, 0.3, 0.3], [1207, 0.2, 0.2]]); return S.finish(b, q, 0.9, 1.6)
-		"ab_cloak": b = S.buffer(0.9, q); S.noise(b, q, 0, 0.85, 0.8, 1.0, 3200, 300, 2.2, 1, 0.15, sd); S.tone(b, q, 0, 0.8, 0.3, 0.8, 520, 170, 0.3, 0, 0.1, 1.41, 0.7); return S.finish(b, q, 0.7)
+		"ab_cloak": b = S.buffer(0.8, q); S.noise(b, q, 0, 0.75, 1.0, 0.8, 3400, 1200, 0.5, 1, 0.12, sd); S.noise(b, q, 0.1, 0.6, 0.6, 0.6, 3000, 3400, 0.5, 2, 0.1, sd + 1); return S.finish(b, q, 0.6)
 		"ab_dash": b = S.buffer(0.45, q); S.noise(b, q, 0, 0.42, 1.2, 0.3, 2300, 380, 0.9, 1, 0.02, sd); S.tone(b, q, 0, 0.2, 0.8, 0.15, 150, 62, 0.05); return S.finish(b, q, 0.8, 1.4)
 		"ab_lift": b = S.buffer(0.8, q); S.noise(b, q, 0, 0.78, 1.0, 0.8, 300, 1700, 0.8, 1, 0.1, sd); S.tone(b, q, 0, 0.6, 0.4, 0.6, 70, 128, 0.25, 2, 0.05); return S.finish(b, q, 0.8, 1.2)
 		"ab_shock": b = S.buffer(1.1, q); S.tone(b, q, 0, 0.9, 1.9, 0.55, 88, 29, 0.09); S.noise(b, q, 0, 0.9, 1.0, 0.55, 300, 1800, 0.7, 1, 0.002, sd); S.grains(b, q, 0.1, 0.8, 70, 0.25, 300, 1700, 0.03, sd); return S.finish(b, q, 0.95, 2.0)
-		"ab_scan":
-			b = S.buffer(1.0, q); for i in 3: S.modal(b, q, i * 0.13, [[587, 0.32, 0.4 - i * 0.1], [880, 0.24, 0.2 - i * 0.05]])
-			S.noise(b, q, 0, 0.7, 0.25, 0.7, 700, 2900, 2.0, 1, 0.15, sd); return S.finish(b, q, 0.7)
-		"ab_pulse":
-			b = S.buffer(1.2, q); for f: float in [165.0, 220.0, 294.0, 330.0]: S.tone(b, q, 0, 1.1, 0.35, 1.0, f * 0.97, f, 0.1, 0, 0.12)
-			S.noise(b, q, 0, 1.0, 0.18, 1.0, 600, 2000, 0.8, 1, 0.2, sd); return S.finish(b, q, 0.75)
-		"ab_hook":
-			b = S.buffer(0.8, r); S.noise(b, r, 0, 0.3, 0.9, 0.25, 900, 3000, 0.9, 1, 0.01, sd)
-			for i in 12: S.modal(b, r, i * 0.045, [[1650 + (i % 3) * 210, 0.03, 0.4], [3100 + (i % 2) * 300, 0.02, 0.25]])
-			S.tone(b, r, 0.55, 0.2, 1.0, 0.12, 140, 66, 0.02); return S.finish(b, r, 0.85, 1.4)
-		"door": b = S.buffer(0.55, q); S.noise(b, q, 0, 0.25, 0.4, 0.3, 700, 1500, 1.0, 1, 0.05, sd); S.tone(b, q, 0.24, 0.2, 1.2, 0.14, 115, 54, 0.02); S.modal(b, q, 0.24, [[420, 0.14, 0.45], [1010, 0.09, 0.3]]); return S.finish(b, q, 0.85, 1.4)
-		"ui_hover": b = S.buffer(0.06, r); S.modal(b, r, 0, [[1450, 0.03, 0.6], [2900, 0.015, 0.2]]); return S.finish(b, r, 0.6)
-		"ui_click": b = S.buffer(0.14, r); S.modal(b, r, 0, [[520, 0.06, 0.8], [1310, 0.04, 0.4], [2650, 0.02, 0.2]]); S.noise(b, r, 0, 0.02, 0.5, 0.015, 2500, 1500, 0.7, 1, 0.0005, sd); return S.finish(b, r, 0.75)
-		"ui_back": b = S.buffer(0.18, r); S.modal(b, r, 0, [[610, 0.05, 0.6]]); S.modal(b, r, 0.055, [[390, 0.08, 0.8], [980, 0.04, 0.3]]); return S.finish(b, r, 0.7)
+		"ab_scan": # electric sweep outwards
+			b = S.buffer(0.9, q); S.tone(b, q, 0, 0.7, 0.6, 0.6, 70, 70, 0.05, 1, 0.02); S.noise(b, q, 0, 0.8, 1.0, 0.6, 3300, 900, 0.7, 1, 0.02, sd); return S.finish(b, q, 0.6, 1.3)
+		"ab_pulse": # one broad warm rush of air
+			b = S.buffer(1.0, q); S.noise(b, q, 0, 0.9, 1.3, 0.7, 500, 2400, 0.6, 1, 0.09, sd); S.noise(b, q, 0, 0.6, 1.2, 0.5, 300, 160, 0.6, 0, 0.04, sd + 1); return S.finish(b, q, 0.7, 1.3)
+		"ab_hook": # launch, ratchet, bite
+			b = S.buffer(0.8, r); S.noise(b, r, 0, 0.3, 1.0, 0.25, 1500, 3000, 0.7, 1, 0.005, sd)
+			for i in 12: S.noise(b, r, i * 0.045, 0.014, 1.1, 0.01, 3200, 2200, 0.6, 1, 0.0004, sd + i)
+			S.noise(b, r, 0.55, 0.18, 1.8, 0.12, 480, 180, 0.6, 0, 0.0006, sd + 20); return S.finish(b, r, 0.85, 1.5)
+		"door": b = S.buffer(0.5, q); S.noise(b, q, 0, 0.25, 0.5, 0.3, 1200, 2200, 0.6, 1, 0.05, sd); S.noise(b, q, 0.24, 0.16, 1.9, 0.1, 420, 150, 0.6, 0, 0.0006, sd + 1); S.noise(b, q, 0.24, 0.06, 1.2, 0.04, 2000, 1200, 0.6, 1, 0.0005, sd + 2); return S.finish(b, q, 0.85, 1.5)
+		"ui_hover": b = S.buffer(0.04, r); S.noise(b, r, 0, 0.03, 1.0, 0.012, 2600, 2000, 0.6, 1, 0.0005, sd); return S.finish(b, r, 0.5)
+		"ui_click": b = S.buffer(0.1, r); S.noise(b, r, 0, 0.03, 1.3, 0.018, 2400, 1500, 0.6, 1, 0.0004, sd); S.noise(b, r, 0, 0.07, 1.2, 0.045, 480, 240, 0.6, 0, 0.0006, sd + 1); return S.finish(b, r, 0.75)
+		"ui_back": b = S.buffer(0.14, r); S.noise(b, r, 0, 0.03, 1.0, 0.018, 1900, 1200, 0.6, 1, 0.0004, sd); S.noise(b, r, 0.05, 0.08, 1.4, 0.05, 400, 200, 0.6, 0, 0.0006, sd + 1); return S.finish(b, r, 0.7)
 		"ui_deny": b = S.buffer(0.26, q); S.tone(b, q, 0, 0.09, 0.8, 0.09, 150, 140, 0.05, 1); S.tone(b, q, 0.12, 0.11, 0.8, 0.1, 128, 118, 0.05, 1); return S.finish(b, q, 0.6)
 		"ui_deploy": b = S.buffer(0.9, q); S.tone(b, q, 0, 0.6, 1.3, 0.4, 96, 41, 0.06); S.modal(b, q, 0, [[196, 0.6, 0.4], [441, 0.4, 0.25], [893, 0.25, 0.15]]); S.noise(b, q, 0, 0.7, 0.5, 0.5, 400, 1500, 0.7, 1, 0.02, sd); return S.finish(b, q, 0.9, 1.5)
-		"ui_hit": b = S.buffer(0.07, r); S.modal(b, r, 0, [[2050, 0.035, 0.7], [3480, 0.02, 0.4]]); S.noise(b, r, 0, 0.012, 0.6, 0.01, 4000, 3000, 0.7, 1, 0.0003, sd); return S.finish(b, r, 0.8)
-		"ui_kill": b = S.buffer(0.36, r); S.modal(b, r, 0, [[690, 0.16, 0.7], [1035, 0.13, 0.4], [2070, 0.07, 0.25]]); S.modal(b, r, 0.07, [[460, 0.24, 0.8], [1380, 0.1, 0.25]]); S.tone(b, r, 0, 0.12, 0.9, 0.08, 150, 70, 0.02); return S.finish(b, r, 0.85, 1.2)
-		"won_post": # two low struck plates and a rising breath of bellows
-			b = S.buffer(2.0, q); S.modal(b, q, 0, [[147, 1.4, 0.8], [294, 1.0, 0.3], [411, 0.7, 0.2]]); S.modal(b, q, 0.28, [[220, 1.5, 0.8], [440, 1.0, 0.3], [617, 0.7, 0.18]]); S.noise(b, q, 0.1, 1.5, 0.25, 1.4, 400, 1300, 1.0, 1, 0.5, sd); S.tone(b, q, 0, 0.3, 0.9, 0.24, 80, 42, 0.05); return S.finish(b, q, 0.85, 1.2)
-		"lost_post": b = S.buffer(2.0, q); S.modal(b, q, 0, [[208, 1.2, 0.8], [312, 0.9, 0.3], [527, 0.6, 0.2]]); S.modal(b, q, 0.32, [[139, 1.6, 0.9], [196, 1.2, 0.35]]); S.noise(b, q, 0, 1.6, 0.3, 1.3, 900, 200, 0.9, 1, 0.1, sd); return S.finish(b, q, 0.85, 1.2)
+		"ui_hit": b = S.buffer(0.05, r); S.noise(b, r, 0, 0.04, 1.4, 0.022, 3600, 2600, 0.6, 1, 0.0003, sd); return S.finish(b, r, 0.8)
+		"ui_kill": b = S.buffer(0.24, r); S.noise(b, r, 0, 0.05, 1.5, 0.03, 3200, 1800, 0.6, 1, 0.0003, sd); S.noise(b, r, 0.06, 0.16, 1.9, 0.1, 440, 160, 0.6, 0, 0.0006, sd + 1); S.noise(b, r, 0.06, 0.05, 1.2, 0.03, 2000, 1300, 0.6, 1, 0.0004, sd + 2); return S.finish(b, r, 0.85, 1.5)
+		"won_post": # two low horn notes stepping up over a drum
+			b = S.buffer(1.8, q); S.tone(b, q, 0, 0.5, 0.7, 0.9, 98, 98, 0.05, 2, 0.04); S.tone(b, q, 0.32, 1.3, 0.8, 1.5, 147, 147, 0.05, 2, 0.05); S.tone(b, q, 0.32, 1.3, 0.5, 1.5, 73.5, 73.5, 0.05, 2, 0.05)
+			for t: float in [0.0, 0.32]: S.noise(b, q, t, 0.2, 1.6, 0.13, 380, 140, 0.6, 0, 0.001, sd)
+			return S.finish(b, q, 0.85, 1.4)
+		"lost_post": # the same horn stepping down
+			b = S.buffer(1.8, q); S.tone(b, q, 0, 0.5, 0.7, 0.9, 131, 131, 0.05, 2, 0.04); S.tone(b, q, 0.32, 1.3, 0.8, 1.4, 92.5, 87, 0.5, 2, 0.05); S.noise(b, q, 0, 0.2, 1.6, 0.13, 380, 140, 0.6, 0, 0.001, sd); return S.finish(b, q, 0.85, 1.4)
 		"horn_hero": # a cracked foghorn over a slow drum
 			b = S.buffer(2.6, q); for p in [[98.0, 0.0], [99.1, 0.02], [147.0, 0.55]]: S.tone(b, q, p[1], 2.0, 0.5, 2.6, p[0] * 0.94, p[0], 0.12, 2, 0.14, 0.5, 0.5)
 			S.tone(b, q, 0, 0.4, 1.2, 0.3, 85, 38, 0.05); S.tone(b, q, 0.55, 0.4, 1.2, 0.3, 85, 38, 0.05); S.noise(b, q, 0, 2.2, 0.16, 2.2, 500, 900, 0.8, 1, 0.3, sd); S.echo(b, q, 0.31, 0.3, 0.6); return S.finish(b, q, 0.9, 1.5)
-		"notice": b = S.buffer(0.5, q); S.modal(b, q, 0, [[330, 0.32, 0.7], [820, 0.18, 0.25]]); return S.finish(b, q, 0.6)
+		"notice": b = S.buffer(0.3, q); S.noise(b, q, 0, 0.05, 0.9, 0.03, 1900, 1200, 0.6, 1, 0.0006, sd); S.noise(b, q, 0, 0.2, 1.4, 0.13, 360, 170, 0.6, 0, 0.001, sd + 1); return S.finish(b, q, 0.6)
 		"low": b = S.buffer(0.4, q); S.tone(b, q, 0, 0.35, 0.7, 0.4, 105, 98, 0.1, 1, 0.02); return S.finish(b, q, 0.6)
 		"heart": b = S.buffer(0.5, q); S.tone(b, q, 0, 0.2, 1.0, 0.13, 72, 42, 0.03, 0, 0.004); S.tone(b, q, 0.2, 0.2, 0.7, 0.13, 62, 38, 0.03, 0, 0.004); return S.finish(b, q, 0.85)
-		"eng_hover": b = S.buffer(2.25, q); _drone(b, q, [[62, 0.5, 2, 3.0], [93.5, 0.3, 2, 2.0], [187, 0.12, 0, 5.0]]); S.noise(b, q, 0, 2.25, 0.35, 60, 700, 700, 1.0, 1, 0.001, sd); return S.finish(b, q, 0.7, 1.2, true)
+		"eng_hover": b = S.buffer(2.25, q); _drone(b, q, [[62, 0.5, 1, 0.45], [93.5, 0.3, 2, 0.9]]); S.noise(b, q, 0, 2.25, 0.5, 60, 1500, 1500, 0.5, 1, 0.001, sd); return S.finish(b, q, 0.7, 1.2, true)
 		"eng_tracked":
 			b = S.buffer(2.25, q); _drone(b, q, [[41, 0.7, 1, 0.0], [82.5, 0.3, 2, 9.0]]); S.noise(b, q, 0, 2.25, 0.3, 60, 420, 420, 0.8, 0, 0.001, sd)
-			for i in 27: S.modal(b, q, i / 12.0, [[520 + (i % 4) * 60, 0.04, 0.22], [1270, 0.025, 0.12]])
+			for i in 27: S.noise(b, q, i / 12.0, 0.03, 0.5, 0.02, 1500 + (i % 4) * 150, 900, 0.6, 1, 0.001, sd + i)
 			return S.finish(b, q, 0.75, 1.5, true)
 		"eng_walker":
 			b = S.buffer(2.25, q); _drone(b, q, [[36, 0.5, 2, 1.0], [54.5, 0.3, 1, 0.0]])
@@ -292,10 +313,10 @@ static func make(n: String, v: int) -> AudioStreamWAV:
 		"amb_wind": b = S.buffer(9.0, 16000); _gusts(b, 16000, 480, 0.9, sd); _gusts(b, 16000, 1150, 0.3, sd + 9); return S.finish(b, 16000, 0.7, 1.0, true)
 		"amb_sea": b = S.buffer(9.0, 16000); _gusts(b, 16000, 260, 1.0, sd); _gusts(b, 16000, 1700, 0.35, sd + 4); return S.finish(b, 16000, 0.7, 1.0, true)
 		"amb_cave":
-			b = S.buffer(9.0, 16000); _gusts(b, 16000, 150, 1.0, sd); for i in 9: S.tone(b, 16000, 0.4 + i * 0.93 + (i * i % 5) * 0.09, 0.1, 0.1, 0.07, 900 + (i * 37 % 7) * 90, 1500, 0.02)
+			b = S.buffer(9.0, 16000); _gusts(b, 16000, 150, 1.0, sd); _gusts(b, 16000, 420, 0.25, sd + 3) # no drips
 			S.echo(b, 16000, 0.37, 0.4, 0.4); return S.finish(b, 16000, 0.7, 1.0, true)
 		"amb_machine":
-			b = S.buffer(8.0, 16000); _drone(b, 16000, [[50, 0.4, 1, 0.5], [75.5, 0.2, 2, 0.3]]); _gusts(b, 16000, 300, 0.5, sd); for i in 5: S.modal(b, 16000, 0.7 + i * 1.45, [[310, 0.5, 0.14], [745, 0.3, 0.08]])
+			b = S.buffer(8.0, 16000); _drone(b, 16000, [[50, 0.4, 1, 0.5], [75.5, 0.2, 2, 0.3]]); _gusts(b, 16000, 300, 0.5, sd); _gusts(b, 16000, 900, 0.12, sd + 5)
 			S.echo(b, 16000, 0.41, 0.35, 0.5); return S.finish(b, 16000, 0.7, 1.0, true)
 		"amb_night": b = S.buffer(9.0, 16000); _gusts(b, 16000, 330, 0.8, sd); _gusts(b, 16000, 90, 0.8, sd + 2); return S.finish(b, 16000, 0.65, 1.0, true)
 		"amb_station": b = S.buffer(8.0, 16000); _drone(b, 16000, [[58, 0.35, 0, 0.4], [87.2, 0.2, 0, 0.7], [174.6, 0.06, 0, 1.1]]); _gusts(b, 16000, 620, 0.18, sd); return S.finish(b, 16000, 0.6, 1.0, true)

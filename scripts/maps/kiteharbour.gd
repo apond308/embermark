@@ -30,7 +30,7 @@ func build(k) -> void:
 	kit = k; l = Lib.new(k)
 	kit.env({"sky_top": Color("3a9ad8"), "sky_horizon": Color("fbe3b4"), "ground": Color("b08a5a"), "fog_color": Color("f0d9b4"), "fog_density": 0.0022,
 		"sun_dir": Vector3(-42, 24, 0), "sun_color": Color("ffe6b0"), "sun_energy": 1.7, "ambient": Color("a8c8d8"), "ambient_energy": 0.6, "hills": Color("9a7350"), "hill_tops": Color("c9a878")})
-	kit.ambience = "sea"; kit.kill_y = -2.5
+	kit.ambience = "wind"; kit.kill_y = -2.5
 	kit.terrain(204.0, 136, height, color)
 	kit.bounds = AABB(Vector3(-82, -20, -66), Vector3(164, 100, 132))
 	kit.water(0.4, 620.0, Color(0.06, 0.45, 0.62, 0.92))

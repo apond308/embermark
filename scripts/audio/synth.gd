@@ -8,7 +8,7 @@ static func buffer(sec: float, sr: int) -> PackedFloat32Array:
 ## Filtered noise. mode 0 low, 1 band, 2 high. Cutoff glides f0 -> f1 over the layer; level falls to -60 dB after `decay` seconds.
 static func noise(b: PackedFloat32Array, sr: int, t0: float, dur: float, gain: float, decay: float, f0: float, f1: float, res := 0.7, mode := 1, attack := 0.001, seed_ := 1) -> void:
 	var i0 := int(t0 * sr); var n := mini(int(dur * sr), b.size() - i0); var x := seed_ * 7919 + 13; var lo := 0.0; var bd := 0.0
-	var k := exp(-6.9 / maxf(decay * sr, 1.0)); var env := gain; var at := maxf(attack * sr, 1.0); var f := 2.0 * sin(PI * minf(f0, sr * 0.16) / sr); var fe := 2.0 * sin(PI * minf(f1, sr * 0.16) / sr); var df := (fe - f) / maxf(n, 1.0); var q := 1.0 / maxf(res, 0.3)
+	var k := exp(-6.9 / maxf(decay * sr, 1.0)); var env := gain; var at := maxf(attack * sr, 1.0); var f := 2.0 * sin(PI * minf(f0, sr * 0.16) / sr); var fe := 2.0 * sin(PI * minf(f1, sr * 0.16) / sr); var df := (fe - f) / maxf(n, 1.0); var fm := maxf(f, fe); var q := minf(1.0 / maxf(res, 0.3), (4.0 - fm * fm) / (2.0 * fm) * 0.9) # the limit keeps the filter stable
 	for i in n:
 		x = (x * 1103515245 + 12345) & 0x7fffffff
 		var s := float(x >> 8) * 2.384e-7 - 1.0
@@ -37,12 +37,16 @@ static func modal(b: PackedFloat32Array, sr: int, t0: float, parts: Array, gain 
 		for i in range(1, n):
 			b[i0 + i] += y1; var y := a * y1 + c * y2; y2 = y1; y1 = y
 
-## Random clicks, for crackle, gravel, shards. density per second falling to zero over dur.
-static func grains(b: PackedFloat32Array, sr: int, t0: float, dur: float, density: float, gain: float, f_lo: float, f_hi: float, dec: float, seed_ := 1) -> void:
+## Random dry cracks, for crackle, gravel, debris. density per second falling to zero over dur. Bursts of noise, never pitched
+## (pitched grains sound like bubbles); ping = true rings each grain, for glass only.
+static func grains(b: PackedFloat32Array, sr: int, t0: float, dur: float, density: float, gain: float, f_lo: float, f_hi: float, dec: float, seed_ := 1, ping := false) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = seed_; var t := 0.0
 	while t < dur:
 		var fade := 1.0 - t / dur; t += -log(maxf(rng.randf(), 0.001)) / maxf(density * (0.25 + fade * 0.75), 1.0)
-		if t < dur: modal(b, sr, t0 + t, [[rng.randf_range(f_lo, f_hi), dec * rng.randf_range(0.5, 1.4), rng.randf_range(0.3, 1.0)]], gain * (0.3 + 0.7 * fade))
+		if t >= dur: break
+		var hz := rng.randf_range(f_lo, f_hi); var len := dec * rng.randf_range(0.5, 1.4); var g := rng.randf_range(0.3, 1.0) * gain * (0.3 + 0.7 * fade)
+		if ping: modal(b, sr, t0 + t, [[hz, len, 1.0]], g)
+		else: noise(b, sr, t0 + t, len, g * 1.8, len, maxf(hz, 900.0) * 1.5, maxf(hz, 900.0), 0.5, 1, 0.0004, rng.randi() % 9000)
 
 static func echo(b: PackedFloat32Array, sr: int, delay: float, fb: float, damp := 0.5) -> void:
 	var d := int(delay * sr); var lp := 0.0

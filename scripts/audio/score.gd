@@ -4,19 +4,19 @@ const S := preload("res://scripts/audio/synth.gd")
 const SR := 22050
 ## scale in semitones, beats per bar, bpm, root (midi)
 const FAMILY := {
-	"": {"scale": [0, 2, 3, 7, 8], "beats": 4, "bpm": 58, "root": 38, "lead": "wire", "pad": "bellows", "bass": "low", "drum": "skin"},
-	"concord": {"scale": [0, 2, 3, 5, 7, 9, 10], "beats": 4, "bpm": 82, "root": 40, "lead": "log", "pad": "reed", "bass": "low", "drum": "skin"},
-	"syndicate": {"scale": [0, 1, 3, 5, 7, 8, 10], "beats": 4, "bpm": 96, "root": 36, "lead": "plate", "pad": "bellows", "bass": "grind", "drum": "anvil"},
-	"choir": {"scale": [0, 2, 4, 6, 7, 9, 11], "beats": 5, "bpm": 76, "root": 41, "lead": "glass", "pad": "breath", "bass": "low", "drum": "stone"},
-	"tidebound": {"scale": [0, 2, 3, 5, 7, 8, 10], "beats": 6, "bpm": 108, "root": 38, "lead": "wire", "pad": "reed", "bass": "low", "drum": "hull"},
-	"mycel": {"scale": [0, 2, 4, 7, 9], "beats": 6, "bpm": 84, "root": 41, "lead": "log", "pad": "breath", "bass": "low", "drum": "skin"},
-	"kiln": {"scale": [0, 1, 4, 5, 7, 8, 11], "beats": 4, "bpm": 88, "root": 35, "lead": "plate", "pad": "bellows", "bass": "grind", "drum": "stone"},
-	"aumer": {"scale": [0, 2, 4, 5, 7, 9, 10], "beats": 6, "bpm": 132, "root": 43, "lead": "wire", "pad": "reed", "bass": "low", "drum": "skin"},
-	"tarrow": {"scale": [0, 3, 5, 7, 10], "beats": 4, "bpm": 116, "root": 38, "lead": "wire", "pad": "bellows", "bass": "low", "drum": "skin"},
-	"nhar": {"scale": [0, 1, 3, 6, 7, 10], "beats": 5, "bpm": 70, "root": 37, "lead": "glass", "pad": "breath", "bass": "low", "drum": "stone"},
-	"curate": {"scale": [0, 2, 4, 6, 8, 10], "beats": 4, "bpm": 120, "root": 40, "lead": "plate", "pad": "reed", "bass": "low", "drum": "hull"},
-	"thulen": {"scale": [0, 2, 3, 5, 7, 8, 10], "beats": 4, "bpm": 72, "root": 33, "lead": "log", "pad": "bellows", "bass": "low", "drum": "anvil"},
-	"vask": {"scale": [0, 1, 4, 5, 7, 8, 10], "beats": 4, "bpm": 126, "root": 36, "lead": "plate", "pad": "breath", "bass": "grind", "drum": "anvil"}}
+	"": {"scale": [0, 2, 3, 7, 8], "beats": 4, "bpm": 58, "root": 38, "lead": "bow", "pad": "bellows", "bass": "low", "drum": "skin"},
+	"concord": {"scale": [0, 2, 3, 5, 7, 9, 10], "beats": 4, "bpm": 82, "root": 40, "lead": "horn", "pad": "reed", "bass": "low", "drum": "skin"},
+	"syndicate": {"scale": [0, 1, 3, 5, 7, 8, 10], "beats": 4, "bpm": 96, "root": 36, "lead": "horn", "pad": "bellows", "bass": "grind", "drum": "anvil"},
+	"choir": {"scale": [0, 2, 4, 6, 7, 9, 11], "beats": 5, "bpm": 76, "root": 41, "lead": "bow", "pad": "breath", "bass": "low", "drum": "stone"},
+	"tidebound": {"scale": [0, 2, 3, 5, 7, 8, 10], "beats": 6, "bpm": 108, "root": 38, "lead": "bow", "pad": "reed", "bass": "low", "drum": "hull"},
+	"mycel": {"scale": [0, 2, 4, 7, 9], "beats": 6, "bpm": 84, "root": 41, "lead": "bow", "pad": "breath", "bass": "low", "drum": "skin"},
+	"kiln": {"scale": [0, 1, 4, 5, 7, 8, 11], "beats": 4, "bpm": 88, "root": 35, "lead": "drone", "pad": "bellows", "bass": "grind", "drum": "stone"},
+	"aumer": {"scale": [0, 2, 4, 5, 7, 9, 10], "beats": 6, "bpm": 132, "root": 43, "lead": "bow", "pad": "reed", "bass": "low", "drum": "skin"},
+	"tarrow": {"scale": [0, 3, 5, 7, 10], "beats": 4, "bpm": 116, "root": 38, "lead": "horn", "pad": "bellows", "bass": "low", "drum": "skin"},
+	"nhar": {"scale": [0, 1, 3, 6, 7, 10], "beats": 5, "bpm": 70, "root": 37, "lead": "drone", "pad": "breath", "bass": "low", "drum": "stone"},
+	"curate": {"scale": [0, 2, 4, 6, 8, 10], "beats": 4, "bpm": 120, "root": 40, "lead": "horn", "pad": "reed", "bass": "low", "drum": "hull"},
+	"thulen": {"scale": [0, 2, 3, 5, 7, 8, 10], "beats": 4, "bpm": 72, "root": 33, "lead": "horn", "pad": "bellows", "bass": "low", "drum": "anvil"},
+	"vask": {"scale": [0, 1, 4, 5, 7, 8, 10], "beats": 4, "bpm": 126, "root": 36, "lead": "horn", "pad": "breath", "bass": "grind", "drum": "anvil"}}
 const BARS := 8
 const TAIL := 2.5
 
@@ -27,18 +27,24 @@ static func _hz(m: float) -> float: return 440.0 * pow(2.0, (m - 69.0) / 12.0)
 static func note(inst: String, midi: int, sec: float) -> PackedFloat32Array:
 	var f := _hz(midi); var b: PackedFloat32Array; var sd := midi * 7
 	match inst:
-		"wire": b = S.buffer(1.7, SR); S.modal(b, SR, 0, [[f, 1.5, 0.6], [f * 2.003, 0.9, 0.3], [f * 3.011, 0.5, 0.16], [f * 5.04, 0.2, 0.07]]); S.noise(b, SR, 0, 0.03, 0.25, 0.02, 2200, 1200, 0.8, 1, 0.001, sd)
-		"log": b = S.buffer(0.7, SR); S.modal(b, SR, 0, [[f, 0.55, 0.8], [f * 2.71, 0.16, 0.35], [f * 5.2, 0.06, 0.2]]); S.noise(b, SR, 0, 0.03, 0.4, 0.02, 1400, 700, 0.8, 1, 0.001, sd)
-		"plate": b = S.buffer(0.9, SR); S.modal(b, SR, 0, [[f, 0.7, 0.5], [f * 1.51, 0.5, 0.35], [f * 2.76, 0.3, 0.28], [f * 4.07, 0.16, 0.18]]); S.noise(b, SR, 0, 0.04, 0.5, 0.02, 2800, 1500, 0.8, 1, 0.0005, sd)
-		"glass": b = S.buffer(2.1, SR); S.modal(b, SR, 0, [[f * 2.0, 1.9, 0.4], [f * 2.013, 1.9, 0.3], [f * 5.43, 0.8, 0.12], [f * 0.998, 1.2, 0.25]])
+		"horn", "bow", "drone": return _lead(inst, f, sec)
 		"reed", "bellows", "breath": return _pad(inst, f, sec, sd)
 		"low": b = S.buffer(minf(sec, 1.6), SR); S.tone(b, SR, 0, sec, 0.8, sec * 1.2, f, f, 0.05, 2, 0.02); S.tone(b, SR, 0, sec, 0.5, sec, f * 0.5, f * 0.5, 0.05, 0, 0.02)
 		"grind": b = S.buffer(minf(sec, 1.2), SR); S.tone(b, SR, 0, sec, 0.8, sec, f, f, 0.05, 1, 0.006, 1.005, 0.5); S.tone(b, SR, 0, sec, 0.35, sec * 0.6, f * 2, f * 2, 0.05, 2, 0.006)
 		"skin": b = S.buffer(0.5, SR); S.tone(b, SR, 0, 0.45, 1.0, 0.36, 128, 56, 0.035); S.noise(b, SR, 0, 0.1, 0.35, 0.06, 900, 300, 0.7, 0, 0.001, sd)
-		"anvil": b = S.buffer(0.6, SR); S.tone(b, SR, 0, 0.3, 1.0, 0.22, 110, 46, 0.03); S.modal(b, SR, 0, [[610, 0.4, 0.14], [1490, 0.25, 0.1], [2310, 0.15, 0.07]])
-		"stone": b = S.buffer(0.45, SR); S.tone(b, SR, 0, 0.3, 0.9, 0.24, 98, 60, 0.03); S.modal(b, SR, 0, [[370, 0.12, 0.35], [840, 0.07, 0.2]])
-		"hull": b = S.buffer(0.9, SR); S.tone(b, SR, 0, 0.5, 1.0, 0.4, 92, 43, 0.05); S.modal(b, SR, 0, [[173, 0.7, 0.25], [402, 0.4, 0.1]])
+		"anvil": b = S.buffer(0.6, SR); S.tone(b, SR, 0, 0.3, 1.0, 0.22, 110, 46, 0.03); S.noise(b, SR, 0, 0.12, 0.7, 0.07, 1700, 900, 0.6, 1, 0.0006, sd)
+		"stone": b = S.buffer(0.45, SR); S.tone(b, SR, 0, 0.3, 0.9, 0.24, 98, 60, 0.03); S.noise(b, SR, 0, 0.1, 0.8, 0.06, 1200, 600, 0.6, 1, 0.0006, sd)
+		"hull": b = S.buffer(0.9, SR); S.tone(b, SR, 0, 0.5, 1.0, 0.4, 92, 43, 0.05); S.noise(b, SR, 0, 0.2, 0.6, 0.12, 700, 250, 0.6, 0, 0.001, sd)
 		"tick": b = S.buffer(0.12, SR); S.noise(b, SR, 0, 0.1, 0.5, 0.05, 3000, 2200, 1.0, 2, 0.001, sd)
+	return b
+## Sustained melody voices. Nothing in the score is plucked or struck at pitch: that reads as tinkling.
+static func _lead(inst: String, f: float, sec: float) -> PackedFloat32Array:
+	var n := int((sec + 0.35) * SR); var b := PackedFloat32Array(); b.resize(n); var a := 0.0; var c := 0.0; var lp := 0.0; var w := TAU * f / SR; var at := (0.07 if inst == "horn" else 0.16) * SR; var rel := 0.4 * SR
+	var parts := 8 if inst == "horn" else (7 if inst == "bow" else 4)
+	for i in n:
+		var vib := 1.0 + (0.004 * sin(i * TAU * 5.1 / SR) * minf(1.0, i / (0.4 * SR)) if inst == "bow" else 0.0); a += w * vib; c += w * 1.003 * vib
+		var s := 0.0; for k in range(1, parts + 1): s += (sin(a * k) + 0.6 * sin(c * k)) / k
+		var e := minf(1.0, i / at) * minf(1.0, (n - i) / rel); lp += (s - lp) * (0.10 + 0.22 * e); b[i] = lp * e * 0.42
 	return b
 static func _pad(inst: String, f: float, sec: float, _sd: int) -> PackedFloat32Array:
 	var n := int((sec + 0.9) * SR); var b := PackedFloat32Array(); b.resize(n); var w := TAU * f / SR; var at := 0.55 * SR; var rel := 0.9 * SR; var a := 0.0; var c := 0.0; var lp := 0.0
@@ -77,7 +83,7 @@ static func render(md: String, fa: String, sd: int, index: int, out: Dictionary)
 		if md != "defeat" and not once and (b % 4 == 3 and rng.randf() < 0.5 or md != "menu" and index % 2 == 0 and b < 2): continue
 		for q in motif:
 			if b % 2 == 1 and rng.randf() < 0.3: continue
-			var bend := (rng.randi_range(-1, 1) if b % 4 >= 2 else 0) + int(roots[mini(b / per, roots.size() - 1)]); put.call(F.lead, deg.call(q[1] + bend + ns * 2), b * bar + q[0] * st + rng.randf_range(0, 0.008), 1.0, rng.randf_range(0.16, 0.25) * (1.25 if md == "menu" else 1.0), rng.randf_range(-0.5, 0.5))
+			var bend := (rng.randi_range(-1, 1) if b % 4 >= 2 else 0) + int(roots[mini(b / per, roots.size() - 1)]); put.call(F.lead, deg.call(q[1] + bend + ns), b * bar + q[0] * st + rng.randf_range(0, 0.008), clampf(st * 2.2, 0.5, 1.6), rng.randf_range(0.16, 0.25) * (1.25 if md == "menu" else 1.0), rng.randf_range(-0.5, 0.5))
 	if hot > 0.0 and not once: # pulse: each metre has its own accents
 		var acc: Array = {4: [0, 3, 6], 5: [0, 3, 6, 8], 6: [0, 3, 4]}[F.beats]; var fill := rng.randi_range(1, 3)
 		for b in bars:
