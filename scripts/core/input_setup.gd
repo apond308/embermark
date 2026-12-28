@@ -34,6 +34,10 @@ static func _bindings() -> Dictionary:
 	}
 
 static func ensure() -> void:
+	# the engine leaves the pad's face buttons out of its menu actions, so without this nothing can be pressed or closed
+	for q in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var je := _event(["j", q[1]])
+		if not InputMap.action_has_event(q[0], je): InputMap.action_add_event(q[0], je)
 	var b := _bindings()
 	for action: String in b:
 		if InputMap.has_action(action): continue

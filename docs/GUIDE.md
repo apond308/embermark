@@ -15,6 +15,8 @@ Stand near a post to take it. An enemy post must first be neutralised (8 seconds
 faster, up to four times the speed. If both sides are present, progress stops, unless one side outnumbers the other at least two to one:
 then it still pushes through, more slowly. You can deploy at any post your side holds, except one that is under attack while you hold others.
 
+To deploy, choose a command post, then choose a unit. Choosing the unit sends you in.
+
 ## Soldier roles
 
 | Role | Job |

@@ -54,6 +54,7 @@ var _last_vehicle = null
 var _last_unit = null
 var _model_fp := false
 var _shape := SphereShape3D.new()
+var _stale := {}                    # actions held down since before the last spawn
 var using_pad := false              ## true while a controller is the device in use
 var assist := AimAssist.new()
 var _pad_id := 0
@@ -184,7 +185,7 @@ func _assist(stick: Vector2, delta: float) -> Dictionary:
 		if to.length_squared() < ASSIST_RANGE * ASSIST_RANGE and to.normalized().dot(fwd) > 0.93: list.append([v, p, float(v.def.size.x) * 0.4])
 	var eye: Vector3 = u.eye_pos()
 	return assist.step(from, view_yaw, view_pitch, list, func(p): return match_node.combat.line_of_sight(eye, p),
-		stick != Vector2.ZERO or _move_vec().length() > 0.2, _held("aim"), _look_scale(), delta)
+		stick != Vector2.ZERO or _move_vec().length() > 0.2, _held("aim"), _look_scale(), delta, _held("fire"), Vector2(-stick.x, stick.y * (-1.0 if _invert else 1.0)))
 
 ## Shift is held; a stick click starts a sprint that lasts until you stop, aim or fire.
 func _sprint_held() -> bool:
@@ -199,6 +200,9 @@ func _is_enemy(n) -> bool:
 	return n != null and is_instance_valid(n) and n.get("team") != null and n.team != int(match_node.cfg.player_team)
 
 func _held(action: String) -> bool:
+	if _stale.has(action): # still down from picking a unit: wait for it to be let go
+		if Input.is_action_pressed(action): return false
+		_stale.erase(action)
 	return not ui_blocked and Input.is_action_pressed(action)
 
 func _move_vec() -> Vector2:
@@ -242,6 +246,19 @@ func _trace_aim(u) -> void:
 	else:
 		aim_point = hit.position
 		if hit.collider != null and hit.collider.get("team") != null: aim_target = hit.collider
+	_forgive(u)
+
+## On a controller, a shot that would just miss the held target goes to it instead, and slow shots lead a runner.
+func _forgive(u) -> void:
+	var t = assist.target
+	if not using_pad or assist.strength <= 0.0 or t == null or not is_instance_valid(t) or not assist.near_miss: return
+	if _is_enemy(aim_target) and aim_target != t: return
+	if aim_target != t: aim_point = assist.point; aim_target = t
+	if u.vehicle != null: return
+	var w: Dictionary = u.current_weapon()
+	if w.is_empty() or w.def.kind != "projectile" or float(w.def.speed) <= 0.0: return
+	var v = t.get("velocity")
+	if v is Vector3: aim_point += Vector3(v.x, 0, v.z) * minf(aim_point.distance_to(u.eye_pos()) / float(w.def.speed), 0.6) * assist.strength
 
 func _walk(u) -> void:
 	var to: Vector3 = aim_point - u.eye_pos()
@@ -290,7 +307,8 @@ func _on_spawned(u) -> void:
 	view_yaw = u.yaw; view_pitch = -0.05
 	_boom = 0.3; _crouch_toggle = false; _weapon_req = -1; _model_fp = false; _last_unit = u; _last_vehicle = null
 	_eye_h = float(u.def.height) * 0.91
-	assist.reset(); _sprint_on = false
+	assist.reset(); _sprint_on = false; _stale.clear()
+	for a in ["jump", "fire", "crouch", "ability", "grenade"]: if Input.is_action_pressed(a): _stale[a] = true
 
 func _on_killed(u, _killer, _weapon) -> void:
 	if not u.is_player: return
@@ -384,6 +402,7 @@ func _soldier_camera(u, delta: float) -> float:
 		_boom = open if open < _boom else lerpf(_boom, open, 1.0 - exp(-delta * 7.0))
 		camera.global_transform = Transform3D(b, side + back * _boom)
 		_set_model_fp(u, camera.global_position.distance_to(pivot) < 0.75)
+	_hide_gun(u, _model_fp and aiming and not u.is_reloading())
 	if scoped: return _fov / zoom
 	return _fov / lerpf(1.0, minf(zoom, 1.6), blend) + (6.0 if u.sprinting else 0.0)
 
@@ -399,6 +418,10 @@ func _set_model_fp(u, on: bool) -> void:
 	_model_fp = on
 	if u == null: u = _last_unit
 	if u != null and is_instance_valid(u) and u.model != null and is_instance_valid(u.model): u.model.set_first_person(on)
+
+## Nothing may sit between the player and the reticle while zoomed.
+func _hide_gun(u, on: bool) -> void:
+	if u.model != null and is_instance_valid(u.model) and u.model.gun_hidden != on: u.model.hide_gun(on)
 
 func _vehicle_camera(u, delta: float) -> float:
 	var v = u.vehicle

@@ -101,7 +101,7 @@ func logic() -> void:
 	await reset()
 	var a = unit("con_longbough", 0, o); var e = unit("fer_driller", 1, o + Vector3(0, 0, -20)); await ticks(8); a.aiming = true
 	e.hp = 9000.0; shoot(a, "longbough", e.head_pos()); await ticks(3)
-	ok(absf(9000.0 - e.hp - 78 * 2.5) < 1.0, "headshot x2.5 -> %.0f" % (9000.0 - e.hp))
+	ok(absf(9000.0 - e.hp - 78 * 2.5 * float(e.mods.get("head", 1.0))) < 1.0, "headshot x2.5, less the hard hat -> %.0f" % (9000.0 - e.hp))
 	# vehicle multiplier and splash exclusion
 	var v = vehicle("fer_crucible", 1, o + Vector3(-9, 0, -14)); await ticks(3); v.hp = 1400.0
 	shoot(a, "thorn_mortar", c.center_of(v) + Vector3.UP * 1.2); await ticks(60)

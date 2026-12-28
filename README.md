@@ -46,14 +46,15 @@ You need [Godot 4.8](https://godotengine.org/download) (standard build). It has 
 | Scoreboard | Tab | Back |
 | Pause | Esc | Start |
 
-Controllers have **aim assist**: aim slows near enemies, partly follows a moving target, and eases onto a nearby enemy when you pull the
-aim trigger. It never works through walls or bends shots, and it is off while you use a mouse. Change its strength, the stick speed and
+Controllers have **aim assist**, from the hip as well as through the sights: aim slows near enemies, follows a moving target, eases onto a
+nearby enemy while you fire or aim, and near misses still hit. Push the stick away and it lets go. It never works through walls, and it is
+off while you use a mouse. Change its strength, the stick speed and
 vibration under **Settings > Controller**.
 
 ## Known issues
 
 - **Balance:** the twelve races are still being tuned. In bot matches the Aumer Aerie and Ferrum Syndicate have won the least.
-- **Controllers and aim assist** have been tested with simulated input, not yet with a physical controller.
+- **Aim assist** has been tuned with simulated input; how it feels on a real controller still needs feedback.
 - **On exit,** Godot may print "ObjectDB instances were leaked". The cause has not been traced.
 
 ## Documentation

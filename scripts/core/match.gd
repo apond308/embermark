@@ -331,6 +331,9 @@ func request_player_spawn(class_id: String, post) -> bool:
 	_try_player_spawn()
 	return true
 
+## Takes back a deploy request that is still waiting for the respawn delay.
+func cancel_player_spawn() -> void: _pending_player = {}
+
 func player_respawn_in() -> float:
 	return maxf(0.0, _player_died_at + PLAYER_RESPAWN_DELAY - elapsed)
 

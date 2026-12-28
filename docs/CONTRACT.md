@@ -111,8 +111,8 @@ Aim converges on what the camera centre ray hits.
 ## UI and audio (ui)
 main.gd owns flow: title -> (instant action | campaign | settings | codex) -> loading -> match + hud -> results. Screens are Controls built in code:
 title.gd, instant.gd (map, factions, side, bots, difficulty), campaign.gd (planet-by-planet conquest over the 12 worlds, turn based, saved in user://campaign.json),
-codex.gd (3D viewer of every soldier, hero, vehicle), settings.gd (user://settings.cfg: volume, sensitivity, invert, fov, shadows), results.gd, hud.gd, spawn_screen.gd (overhead map, post pick, class pick with
-3D preview, deploy), pause.gd. Each screen emits `navigate(screen:String, payload:Dictionary)`; main.gd switches. hud has `setup(match)`.
+codex.gd (3D viewer of every soldier, hero, vehicle), settings.gd (user://settings.cfg: volume, sensitivity, invert, fov, shadows), results.gd, hud.gd, spawn_screen.gd (two steps: pick a post on the
+overhead map, then pick a unit, which deploys; reads pad, keys and mouse itself, no focus), pause.gd. Each screen emits `navigate(screen:String, payload:Dictionary)`; main.gd switches. hud has `setup(match)`.
 screen names: "title","instant","campaign","codex","settings","match"(payload=cfg),"results"(payload=result),"quit".
 sfx.gd extends Node (created by main as child "Sfx"): synthesises AudioStreamWAV at startup for every `sound` id in Data.WEAPONS plus explosions, impacts, steps, vehicles, UI, captures;
 listens to Bus; pooled 3D players. music.gd: generative original music, `play(mood)` with "menu","battle","tense","victory","defeat", one timbre family per faction.

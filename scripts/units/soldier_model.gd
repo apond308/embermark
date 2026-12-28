@@ -200,8 +200,15 @@ func set_cloak(b: bool) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if b else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if first_person: set_first_person(true)
 
+## Takes the arms and gun out of the picture while the player zooms in first person.
+var gun_hidden := false
+func hide_gun(b: bool) -> void:
+	gun_hidden = b
+	if _view: _view.visible = not b
+
 func set_first_person(b: bool) -> void:
 	first_person = b
+	if not b and gun_hidden: hide_gun(false)
 	if _body: _body.visible = not b
 
 # ------------------------------------------------------------------ frame

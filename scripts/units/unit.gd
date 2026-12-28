@@ -432,7 +432,7 @@ func _fight(delta: float, t: float) -> void:
 	if int(w.def.mag) > 0 and int(w.mag) <= 0:
 		if int(w.reserve) > 0: start_reload()
 		elif not _prev.fire:
-			Bus.ui_sound.emit("deny") if is_player else null
+			if is_player: Bus.ui_sound.emit("deny")
 			if weapon_index == 0 and weapons.size() > 1: switch_weapon(1)
 		return
 	_shoot(w, t)

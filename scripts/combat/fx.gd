@@ -323,6 +323,7 @@ func _on_shot(shooter, weapon_id: String, pos: Vector3, dir: Vector3) -> void:
 	if not near(pos, 95.0): return
 	var d: Dictionary = Data.WEAPONS[weapon_id]
 	if d.kind == "melee" or d.kind == "thrown": return
+	if shooter != null and is_instance_valid(shooter) and shooter.get("is_player") == true and shooter.get("model") != null and shooter.model.get("gun_hidden") == true: return # the muzzle is right against the lens
 	var fl := weapon_flavour(weapon_id, shooter); var f: Dictionary = FLAVOUR[fl]
 	var big: float = 1.0 + (1.2 if d.splash > 0.0 or d.pellets > 5 else 0.0) + (0.6 if d.damage > 60 else 0.0) + (1.6 if weapon_id == "v_cannon" else 0.0)
 	var close := near(pos, 40.0)

@@ -46,6 +46,7 @@ The scripts expect Godot in `/Applications`.
 | `tools/map_shot.sh <map>` | Saves pictures of a world to `shots/` |
 | `tools/view_shot.sh <map ...>` | Six eye-level views of each world in one picture, `shots/view_<map>.png` |
 | `tools/run.sh 30 --headless --script res://tools/test_aim_assist.gd` | Aim assist checks |
+| `tools/run.sh 40 --headless res://tools/test_deploy.tscn -- --auto=windmill_steppe --bots=6 --quit=36 --mode=pad` | Deploy screen by controller (also `keys`, `mouse`). Without `--headless`, `--mode=aim --races=nhar` photographs every zoomed view |
 | `tools/run.sh 50 res://tools/test_pad.tscn -- --auto=proving_ground --class=con_warden --quit=22` | Battle with simulated controller input |
 | `tools/race_balance.sh` | 48 bot matches: how often each race wins |
 | `tools/check.sh <files>` | Parse check; reports false errors for scripts that use `Bus` |
