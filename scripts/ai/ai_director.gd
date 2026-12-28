@@ -49,6 +49,52 @@ func setup(m: Node) -> void:
 		for i in n:
 			squads[t].append({"id": i, "team": t, "members": [], "kind": "attack", "post": null, "side": 0, "since": -100.0, "flank": null})
 
+# ================================================================= people among the bots
+
+## The game is balanced bot against bot. A person outplays a bot, so three things change when one is present:
+##   team_skill : bots facing more people get a little sharper and bots beside them a little duller, so the battle stays a contest
+##   human_*    : bots notice, react to, hit and hurt a person less, fully on the easiest setting and not at all on the hardest
+##   mercy      : on top of that, a person who keeps dying gets some slack until it goes better. It never makes things harder
+const TEAM_STEP := 0.05          # skill per person of difference between the sides
+const CROWD := 2.1               # aim error of attackers beyond the first few on one person: they pin rather than kill
+var mercy := 0.0
+var _p_kills := 0.0
+var _p_deaths := 0.0
+var _attackers := {}             # person's instance id -> {brain id: time until}
+
+func humans(t: int) -> int:
+	var h: Array = match_node.cfg.get("humans", [])
+	return int(h[t]) if h.size() == 2 else (1 if int(match_node.cfg.get("player_team", -1)) == t else 0)
+
+func team_skill(t: int) -> float:
+	return clampf(difficulty + clampf(TEAM_STEP * (humans(1 - t) - humans(t)), -0.25, 0.25), 0.02, 1.0)
+
+func is_human(e) -> bool:
+	if e == null or not is_instance_valid(e): return false
+	if e.get("is_player") == true: return true
+	return e.has_method("can_enter") and e.seats.any(func(s): return s != null and is_instance_valid(s) and s.get("is_player") == true)
+
+func human_notice() -> float: return lerpf(0.5, 1.0, difficulty) * (1.0 - 0.25 * mercy)
+## Share of a bot's damage that a person takes.
+func human_guard() -> float: return lerpf(0.5, 1.0, difficulty) * (1.0 - 0.15 * mercy)
+func human_delay() -> float: return 0.5 * (1.0 - difficulty) + 0.25 * mercy
+
+func human_amp(b) -> float:
+	if b.target == null or not b.target_visible or not is_human(b.target): return 1.0
+	var k := lerpf(3.0, 1.0, difficulty) + 0.7 * mercy
+	if difficulty >= 0.95: return k
+	var key: int = b.target.get_instance_id(); var on: Dictionary = _attackers.get_or_add(key, {})
+	for i in on.keys(): if on[i] < now: on.erase(i)
+	if on.has(b.id) or on.size() < 1 + roundi(difficulty * 2.4): on[b.id] = now + 1.0; return k
+	return k * CROWD
+
+func _score_person(u, killer) -> void:
+	if difficulty >= 0.95: return
+	if u.get("is_player") == true: _p_deaths = _p_deaths * 0.85 + 1.0; _p_kills *= 0.85; _attackers.erase(u.get_instance_id())
+	elif is_human(killer): _p_kills += 1.0
+	else: return
+	mercy = clampf((_p_deaths * 1.5 - _p_kills) / 6.0, 0.0, 1.0)
+
 func _ready() -> void:
 	Bus.unit_damaged.connect(_on_damaged)
 	Bus.unit_killed.connect(_on_killed)
@@ -493,6 +539,7 @@ func _on_damaged(u, amount, attacker, _wid, hit_pos) -> void:
 	if u != null and is_instance_valid(u) and u.brain != null and u.alive: u.brain.on_hurt(amount, attacker, hit_pos)
 
 func _on_killed(u, _killer, _wid) -> void:
+	_score_person(u, _killer)
 	_loud.erase(u.get_instance_id())
 	_dead_count[u.team] += 1
 

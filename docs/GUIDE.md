@@ -17,6 +17,15 @@ then it still pushes through, more slowly. You can deploy at any post your side 
 
 To deploy, choose a command post, then choose a unit. Choosing the unit sends you in.
 
+## Fighting bots
+
+Bots have to notice you first. Close, running or shooting, you are seen quickly; far away, standing still or crouched, slowly or not at
+all, and nobody has eyes in the back of their head. Once they do see you they still need a moment to react, and their first shots go wide.
+Changing direction throws their aim off.
+
+**Enemy skill** sets how sharp they are and how much of an edge you get as a person. On Kindling you should win most fights. On White heat
+there is no edge at all. If you keep dying, bots ease off a little until it goes better; they never get harder because you are doing well.
+
 ## Soldier roles
 
 | Role | Job |

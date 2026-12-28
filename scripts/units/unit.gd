@@ -531,6 +531,7 @@ func take_damage(amount: float, attacker, weapon_id: String, hit_pos := Vector3.
 		if attacker != null and attacker is Node3D: src = attacker.global_position
 		var to := src - global_position; to.y = 0.0
 		if src != Vector3.ZERO and to.normalized().dot(forward()) > 0.35: amount *= clampf(buff_value("shield", 0.25), 0.0, 1.0)
+	if is_player and attacker != null and attacker != self and _m != null and is_instance_valid(_m.get("ai")) and _m.ai.has_method("human_guard"): amount *= _m.ai.human_guard()
 	if amount <= 0.0: return
 	hp -= amount
 	last_hit_time = now()

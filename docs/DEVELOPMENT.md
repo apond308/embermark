@@ -16,9 +16,10 @@ GDScript, Godot 4.8, Jolt physics, Forward+ renderer. There are no plugins or de
 | `scripts/ui`, `scripts/audio` | Screens and HUD; synthesised effects and music |
 | `tools` | Tests, screenshots and generators |
 
-Three ideas hold it together:
+Four ideas hold it together:
 
 - **Players and bots use the same controls.** Both write to `unit.cmd`, and only `unit.gd` acts on it.
+- **People get an edge over bots** in one place, the "people among the bots" part of `ai_director.gd`. `cfg.humans = [n, n]` tells it how many people are on each side.
 - **Systems talk through signals** on `Bus` instead of reaching into each other.
 - **Numbers live in `data.gd`.** Tune balance there.
 
@@ -49,6 +50,7 @@ The scripts expect Godot in `/Applications`.
 | `tools/run.sh 40 --headless res://tools/test_deploy.tscn -- --auto=windmill_steppe --bots=6 --quit=36 --mode=pad` | Deploy screen by controller (also `keys`, `mouse`). Without `--headless`, `--mode=aim --races=nhar` photographs every zoomed view |
 | `tools/run.sh 50 res://tools/test_pad.tscn -- --auto=proving_ground --class=con_warden --quit=22` | Battle with simulated controller input |
 | `tools/race_balance.sh` | 48 bot matches: how often each race wins |
+| `tools/run.sh 57 --headless --fixed-fps 60 res://tools/test_senses.tscn -- --auto=proving_ground --f=concord,syndicate --class=con_warden --bots=6 --what=notice` | How long bots take to notice and shoot at each distance. `--bots=12 --what=duel --difficulty=0.5` measures the edge a person gets |
 | `tools/check.sh <files>` | Parse check; reports false errors for scripts that use `Bus` |
 | `tools/run.sh <seconds> <args>` | Runs Godot with a hard time limit |
 

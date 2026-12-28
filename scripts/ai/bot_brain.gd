@@ -37,6 +37,8 @@ var last_known := Vector3.ZERO
 var last_vel := Vector3.ZERO
 var look_hint := Vector3.ZERO
 var look_until := -1.0
+var notice := {}                 # enemy instance id -> 0..1.4, how sure we are that somebody is there; 1 means seen
+var human_amp := 1.0             # extra aim error against a person, from the director
 var hurt_at := -100.0
 var hurt_recent := 0.0
 var near_friends: Array = []
@@ -65,6 +67,11 @@ var bad_goal := 0
 # aiming
 var noise_t := 0.0
 var noise_seed := 0.0
+var est_for := 0                 # whose movement est_pos follows
+var est_pos := Vector3.ZERO      # where we believe the target is: our eyes run a little behind
+var est_vel := Vector3.ZERO
+var yaw_v := 0.0                 # the view swings like a hand on a mouse, with weight and a little overshoot
+var pitch_v := 0.0
 var aim_ready := false
 var burst_until := 0.0
 var burst_rest := 0.0
@@ -104,7 +111,7 @@ func setup(u: Node3D, d: Node) -> void:
 	unit = u; director = d; mt = d.match_node; nav = d.nav
 	id = u.get_instance_id(); team = u.team
 	role = str(u.def.get("role", "assault"))
-	var diff: float = d.difficulty
+	var diff: float = d.team_skill(team)
 	skill = clampf(diff + randf_range(-0.18, 0.18), 0.02, 1.0)
 	bold = clampf(randf_range(0.15, 0.95) + (0.2 if role in ["special", "hero"] else 0.0) - (0.25 if role == "marksman" else 0.0), 0.0, 1.0)
 	noise_seed = randf() * 100.0
@@ -132,12 +139,13 @@ func position() -> Vector3:
 func think(_dt: float) -> void:
 	last_think = director.now
 	hurt_recent = maxf(0.0, hurt_recent - _dt * 14.0)
+	human_amp = director.human_amp(self)
 	if unit.vehicle != null:
 		if is_instance_valid(unit.vehicle): _think_vehicle()
 		return
 	var now: float = director.now
 	near_friends = director.friends_near(self, 2.6, 3)
-	_perceive(now)
+	_perceive(now, _dt)
 	_choose_weapon()
 	_look_for_mending()
 	if state == "board": _think_board(now)
@@ -145,7 +153,27 @@ func think(_dt: float) -> void:
 	_consider_ability(now)
 	_consider_grenade(now)
 
-func _perceive(now: float) -> void:
+## How fast we become aware of somebody in view, per second. Near, central, moving or shooting: at once. Far, still, crouched or
+## at the edge of the eye: slowly, or never if they get out of sight first.
+func _notice_rate(e: Node3D, d: float, facing: float, is_vehicle: bool, now: float) -> float:
+	var eff := d * (0.42 if role == "marksman" else 1.0)
+	var r := 1.0 / (0.2 + pow(eff / 31.0, 1.7))
+	r *= lerpf(0.3, 1.0, smoothstep(0.25, 0.85, facing)) * lerpf(0.65, 1.35, skill)
+	if is_vehicle: r *= 2.5
+	else:
+		var sp := _vel(e).length()
+		if sp > 5.0: r *= 1.4
+		elif sp < 0.5: r *= 0.75
+		if e.get("crouching") == true: r *= 0.55
+	if director.is_loud(e, now): r *= 2.5
+	if e == unit.last_attacker and now - hurt_at < 3.0: r *= 3.0
+	if director.is_human(e): r *= director.human_notice()
+	return r
+
+func _perceive(now: float, dt: float) -> void:
+	for k in notice.keys():
+		notice[k] -= 0.12 * dt
+		if notice[k] <= 0.0: notice.erase(k)
 	var eye: Vector3 = unit.eye_pos()
 	var sight: float = SIGHT.get(role, 85.0)
 	if goal.get("kind") == "attack" and now - hurt_at > 1.6 and is_instance_valid(goal.get("post")) and _flat(position(), goal.post.global_position) > 32.0: sight = ENGAGE.get(role, 40.0)
@@ -172,7 +200,7 @@ func _perceive(now: float) -> void:
 		if e.get("cloaked") == true and d > 6.0: continue
 		var facing := fwd.dot(to / maxf(d, 0.01))
 		if facing < 0.25 and d > 7.0 and not director.is_loud(e, now) and e != unit.last_attacker: continue
-		cands.append([_desire(e, d, facing, is_vehicle), e])
+		cands.append([_desire(e, d, facing, is_vehicle), e, _notice_rate(e, d, facing, is_vehicle, now)])
 	if not cands.is_empty():
 		cands.sort_custom(func(a, b): return a[0] < b[0])
 		var cur := INF
@@ -180,13 +208,20 @@ func _perceive(now: float) -> void:
 			cur = _desire(target, eye.distance_to(target.global_position), 1.0, target.has_method("can_enter")) - 14.0
 		for i in mini(cands.size(), 3):
 			if cands[i][0] > cur: break
-			if _can_see(cands[i][1], eye, 400.0): best = cands[i][1]; break
+			var e: Node3D = cands[i][1]
+			if not _can_see(e, eye, 400.0): continue
+			var id_e := e.get_instance_id(); var sure: float = minf(1.4, notice.get(id_e, 0.0) + cands[i][2] * dt); notice[id_e] = sure
+			if sure >= 1.0:
+				if best == null: best = e
+			elif sure > 0.35 and target == null and now >= look_until: # "is somebody there?"
+				var off := eye.distance_to(e.global_position) * 0.06
+				look_hint = e.global_position + Vector3(randf_range(-off, off), 0, randf_range(-off, off)); look_until = now + randf_range(0.5, 1.0)
 	if best != null:
 		var fresh := target == null or not target_visible
 		target = best; target_visible = true; target_seen_at = now; target_since = now
 		last_known = best.global_position; last_vel = _vel(best)
-		var base := lerpf(0.75, 0.16, skill)
-		react_at = now + base * randf_range(0.7, 1.3) * (1.0 if fresh else 0.6)
+		react_at = now + lerpf(0.6, 0.16, skill) * randf_range(0.7, 1.6) * (1.0 if fresh else 0.6)
+		if director.is_human(best): react_at += director.human_delay() * randf_range(0.6, 1.4)
 		director.report_contact(team, best)
 
 func _desire(e: Node3D, d: float, facing: float, is_vehicle: bool) -> float:
@@ -625,6 +660,7 @@ func drive(dt: float) -> void:
 		if push != Vector3.ZERO and (wish != Vector3.ZERO or _safe(push, 1.2)): wish += push
 		if state == "hold" and wish.length() < 0.35: wish = Vector3.ZERO
 	if wish != Vector3.ZERO: _guard_edge(pos, travel)
+	_track(dt)
 	_aim(dt, now, fighting)
 	# world -> local
 	var yaw: float = unit.yaw
@@ -676,6 +712,14 @@ func _fight_move(now: float, pos: Vector3) -> Vector3:
 var step_ok := true
 var press_at := 0.0
 
+## Follows the target the way eyes do: a change of direction is only picked up after a moment, so jinking works.
+func _track(dt: float) -> void:
+	if target == null or not target_visible or not is_instance_valid(target): return
+	var v := _vel(target)
+	if est_for != target.get_instance_id(): est_for = target.get_instance_id(); est_pos = target.global_position; est_vel = v * 0.3
+	est_vel = est_vel.lerp(v, 1.0 - exp(-dt / lerpf(0.34, 0.13, skill)))
+	est_pos = (est_pos + est_vel * dt).lerp(target.global_position, 1.0 - exp(-dt * lerpf(3.0, 8.0, skill)))
+
 func _aim(dt: float, now: float, fighting: bool) -> void:
 	var want_yaw: float = unit.yaw; var want_pitch := 0.0
 	var speed := lerpf(5.0, 11.0, skill)
@@ -704,11 +748,10 @@ func _aim(dt: float, now: float, fighting: bool) -> void:
 			scan_at = now + randf_range(1.2, 3.5)
 			scan_yaw = director.watch_yaw(self) + randf_range(-0.9, 0.9)
 		want_yaw = scan_yaw; speed = 2.4
-	var k := 1.0 - exp(-speed * dt)
-	var dy := wrapf(want_yaw - unit.yaw, -PI, PI)
-	var turn_cap := (9.0 + skill * 5.0) * dt
-	unit.yaw = wrapf(unit.yaw + clampf(dy * k, -turn_cap, turn_cap), -PI, PI)
-	unit.pitch = lerpf(unit.pitch, clampf(want_pitch, -1.35, 1.35), k)
+	var dy := wrapf(want_yaw - unit.yaw, -PI, PI); var dp: float = clampf(want_pitch, -1.35, 1.35) - unit.pitch
+	var w := speed * 1.4; var cap: float = 5.0 + skill * 4.0 if nade_until <= now else 14.0
+	yaw_v = clampf(yaw_v + (dy * w * w - 1.55 * w * yaw_v) * dt, -cap, cap); pitch_v = clampf(pitch_v + (dp * w * w - 1.55 * w * pitch_v) * dt, -cap, cap)
+	unit.yaw = wrapf(unit.yaw + yaw_v * dt, -PI, PI); unit.pitch = clampf(unit.pitch + pitch_v * dt, -1.35, 1.35)
 	if fighting or (target != null and target_visible):
 		var d := maxf(1.0, position().distance_to(target.global_position))
 		var body := 1.6 if target.has_method("can_enter") else 0.55
@@ -717,18 +760,18 @@ func _aim(dt: float, now: float, fighting: bool) -> void:
 ## Yaw and pitch toward the target with lead, drop and human error.
 func _aim_angles(now: float) -> Vector2:
 	var eye: Vector3 = unit.eye_pos()
-	var tp: Vector3 = target.global_position if target_visible else last_known
+	var tp: Vector3 = est_pos if target_visible and est_for == target.get_instance_id() else last_known
 	var h := _aim_height(target)
 	var w: Dictionary = unit.current_weapon()
 	var def: Dictionary = w.get("def", {})
 	if float(def.get("splash", 0.0)) > 0.0 and not target.has_method("can_enter") and target.get("grounded") != false: h = 0.25
-	elif role == "marksman" and skill > 0.55 and target.has_method("height_now"): h = target.height_now() * 0.86
+	elif role == "marksman" and skill > 0.55 and human_amp < 1.3 and target.has_method("height_now"): h = target.height_now() * 0.86
 	tp.y += h
 	var d := eye.distance_to(tp)
 	var g := 0.0
 	if def.get("kind") == "projectile":
 		var t := d / maxf(float(def.speed), 1.0)
-		if target_visible: tp += _vel(target) * t * lerpf(0.55, 1.0, skill)
+		if target_visible: tp += est_vel * t * lerpf(0.55, 1.0, skill)
 		g = float(def.gravity)
 	var to := tp - eye
 	var flat := maxf(Vector2(to.x, to.z).length(), 0.01)
@@ -737,8 +780,8 @@ func _aim_angles(now: float) -> Vector2:
 		var arc := _arc(flat, to.y, float(def.speed), g)
 		if not is_nan(arc): pitch = arc
 	# Error: wide on first contact, settling while tracking; worse against movers and when hurt.
-	var settle := clampf((now - target_since) / lerpf(2.4, 0.9, skill), 0.0, 1.0)
-	var amp := lerpf(0.05, 0.009, skill) * lerpf(2.4, 1.0, settle)
+	var settle := clampf((now - target_since) / lerpf(3.0, 1.2, skill), 0.0, 1.0)
+	var amp := lerpf(0.05, 0.009, skill) * lerpf(3.0, 1.0, settle) * human_amp
 	amp *= 1.0 + clampf(_vel(target).length() / 9.0, 0.0, 1.2) * (1.0 - skill * 0.5)
 	if now - hurt_at < 0.6: amp *= 1.5
 	if role == "marksman": amp *= 0.4
@@ -906,7 +949,7 @@ func _vehicle_target(v: Node3D, now: float, driving: bool) -> void:
 		var e: Node3D = cands[i][1]
 		if director.clear(eye, e.global_position + Vector3(0, _aim_height(e), 0), e, v):
 			target = e; target_visible = true; target_seen_at = now; target_since = now
-			react_at = now + lerpf(0.8, 0.25, skill)
+			react_at = now + lerpf(1.1, 0.35, skill) * randf_range(0.8, 1.3) + position().distance_to(e.global_position) * 0.01 + (director.human_delay() if director.is_human(e) else 0.0)
 			return
 
 func _think_ground(v: Node3D, now: float) -> void:
@@ -1013,7 +1056,7 @@ func _gun_angles(v: Node3D, wid: String, now: float) -> Vector2:
 		var arc := _arc(flat, to.y, float(def.speed), float(def.gravity))
 		if not is_nan(arc): pitch = arc
 	var settle := clampf((now - target_since) / 2.0, 0.0, 1.0)
-	var amp := lerpf(0.035, 0.008, skill) * lerpf(2.0, 1.0, settle)
+	var amp := lerpf(0.035, 0.008, skill) * lerpf(2.0, 1.0, settle) * human_amp
 	return Vector2(atan2(-to.x, -to.z) + sin(noise_t * 1.9 + noise_seed) * amp, pitch + sin(noise_t * 2.7 + noise_seed) * amp * 0.5)
 
 func _drive_ground(v: Node3D, c: Dictionary, now: float, dt: float) -> void:

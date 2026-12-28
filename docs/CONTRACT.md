@@ -94,7 +94,7 @@ ability effects, death effects. A deployable is a StaticBody3D on layer 8 with `
 ai_director.gd extends Node, `setup(match)`: fills both teams to bots_per_team (respawn waves of ~9 s, sooner for the side with fewer posts, brought in one soldier per tick), balances classes, assigns goals (attack/defend posts, take
 vehicles, hero use), staggers brain thinking. bot_brain.gd: `setup(unit, director)`, `think(delta)`, `drive(delta)`; writes only unit.cmd/yaw/pitch, or vehicle.cmd when driving.
 nav.gd: `setup(match)`, bakes a NavigationMesh from kit.body at runtime (agent radius 0.5, max climb 0.5, slope 48), `path(from,to)->PackedVector3Array`, `is_ready()`, straight-line fallback.
-Bots must unstick themselves, use cover a little, aim imperfectly by difficulty, use abilities and grenades sensibly, and never see through walls.
+Bots must unstick themselves, use cover a little, notice people gradually (distance, angle, movement, noise), aim imperfectly by difficulty, use abilities and grenades sensibly, and never see through walls.
 
 ## Vehicle (vehicles): scripts/vehicles/vehicle.gd extends CharacterBody3D (layer 4, mask 1|4)
 `setup(match, vehicle_id, team, pos, yaw)`. Fields `vid, def, team, hp, max_hp, alive, seats:Array[Unit or null], yaw, pitch, roll, aim_yaw, aim_pitch, cmd, pad`.

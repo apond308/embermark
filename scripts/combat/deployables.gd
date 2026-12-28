@@ -164,7 +164,12 @@ func _sentry(delta: float, t: float) -> void:
 		_burst += 1
 		_next_shot = t + 0.2 + (0.55 if _burst % 6 == 0 else 0.0)
 		var dir := -_head.global_basis.z.normalized()
-		combat.fire(self, "turret_gun", from + dir * 0.75 * scale_mul, dir, team, {"attacker": owner_unit, "spread_mult": SENTRY_SPREAD})
+		combat.fire(self, "turret_gun", from + dir * 0.75 * scale_mul, dir, team, {"attacker": owner_unit, "spread_mult": SENTRY_SPREAD * (1.0 + 3.0 * _slack(_target))})
+
+## Sentries go easier on a person, by the same rule as the bots; 0 against bots and on the hardest setting.
+func _slack(e) -> float:
+	var ai = combat.game.get("ai")
+	return ai.human_delay() if ai != null and is_instance_valid(ai) and ai.has_method("human_delay") and ai.is_human(e) else 0.0
 
 func _acquire() -> void:
 	var from := _head.global_position
@@ -178,7 +183,7 @@ func _acquire() -> void:
 		if seen[i].get("cloaked"): continue
 		var seats = seen[i].get("seats")
 		if seats is Array and seats.count(null) == seats.size(): continue
-		if combat.line_of_sight(from, combat.center_of(seen[i])): _target = seen[i]; _next_shot = maxf(_next_shot, combat.now() + SENTRY_WAKE); return
+		if combat.line_of_sight(from, combat.center_of(seen[i])): _target = seen[i]; _next_shot = maxf(_next_shot, combat.now() + SENTRY_WAKE + 2.0 * _slack(_target)); return
 
 ## Engineers' sentries also patch nearby hulls.
 func _mend_hulls() -> void:
