@@ -130,7 +130,7 @@ func con_warden() -> void:
 
 func con_thornlobber() -> void:
 	rig.sh = _v(0.25, 0.34, 0)
-	_con_limbs(1.18, CHARD.lightened(0.08), OILD.lightened(0.05)); _con_torso(1.2, CHARD.lightened(0.08), OILD.lightened(0.05))
+	_con_limbs(1.18, CHARD, Color("26292c")); _con_torso(1.2, CHARD, Color("26292c"))
 	# stave gorget up to the eyes, close iron skullcap, two lamp-lit lenses
 	g.on(HEAD, CLOTH); g.blob(_v(0, 0.11, 0), _v(0.115, 0.14, 0.12), OILD, 10, 7)
 	g.on(HEAD, METAL); g.blob(_v(0, 0.15, 0.0), _v(0.135, 0.13, 0.142), SOOT.lightened(0.14), 11, 6, false, Vector3.ZERO, 0.0, 0.5); g.ring(_v(0, 0.15, 0), Vector3.UP, 0.137, 0.012, STL.darkened(0.3), 12, 4)
@@ -154,13 +154,13 @@ func con_longbough() -> void:
 	rig.merge({"hip": 0.98, "thigh": 0.46, "shin": 0.45, "sh": _v(0.19, 0.33, 0)}, true)
 	_con_limbs(0.86, CHARL.darkened(0.12), OIL.lightened(0.06)); _con_torso(0.88, CHARL.darkened(0.12), OIL.lightened(0.06), false)
 	# deep hood, blackened face, single long lens
-	g.on(HEAD, CLOTH); g.blob(_v(0, 0.12, 0.012), _v(0.118, 0.158, 0.135), OIL, 10, 7); g.blob(_v(0, 0.1, -0.05), _v(0.084, 0.112, 0.08), Color("17191c"), 9, 6); g.ring(_v(0, 0.12, -0.075), _v(0, 0.16, -1), 0.098, 0.022, OIL.lightened(0.08), 12, 4)
-	g.leaf(_v(0, 0.27, -0.04), _v(0, 0.1, 0.24), 0.15, OIL.darkened(0.1), _v(0, 1, 0.8), 0.35, -0.3)
+	g.on(HEAD, CLOTH); g.blob(_v(0, 0.12, 0.012), _v(0.118, 0.158, 0.135), Color("a3abaf"), 10, 7); g.blob(_v(0, 0.1, -0.05), _v(0.084, 0.112, 0.08), Color("17191c"), 9, 6); g.ring(_v(0, 0.12, -0.075), _v(0, 0.16, -1), 0.098, 0.022, OIL.lightened(0.08), 12, 4)
+	g.leaf(_v(0, 0.27, -0.04), _v(0, 0.1, 0.24), 0.15, Color("98a1a6"), _v(0, 1, 0.8), 0.35, -0.3)
 	g.on(HEAD, METAL); g.cyl(_v(0.035, 0.135, -0.09), _v(0.035, 0.135, -0.165), 0.026, 0.032, SOOT, 9); g.on(HEAD, GLOSS, 1.3); g.cyl(_v(0.035, 0.135, -0.164), _v(0.035, 0.135, -0.17), 0.022, 0.022, AMB, 9)
 	# strip mantle in winter greys with a few bare twigs worked in
-	var strips := [OIL, WRAP, WRAP.lightened(0.15), OILD, Color("9aa4aa")]
+	var strips := [Color("a7afb3"), Color("8f989d"), Color("bcc3c6"), Color("7d868b"), Color("c9ced0")]
 	rig.aux[A2] = {"parent": CHEST, "at": _v(0, 0.38, 0.09), "anim": "cape"}
-	g.on(A2, CLOTH); g.drape([[0.02, 0.13, 0.0], [-0.3, 0.2, 0.04], [-0.66, 0.22, 0.08], [-0.92, 0.2, 0.12]], OILD, OILD.darkened(0.2))
+	g.on(A2, CLOTH); g.drape([[0.02, 0.13, 0.0], [-0.3, 0.2, 0.04], [-0.66, 0.22, 0.08], [-0.92, 0.2, 0.12]], Color("98a1a6"), Color("6f787d"))
 	for r in 6:
 		for c in 5:
 			var x := (c - 2.0) * (0.055 + r * 0.008) + 0.02 * (r % 2); var y := 0.04 - r * 0.15
@@ -174,7 +174,7 @@ func con_longbough() -> void:
 	for i in 4: g.tube([_v(-0.1 + i * 0.035, 0.34, 0.12), _v(-0.15 + i * 0.05, 0.52, 0.15), _v(-0.21 + i * 0.09, 0.62 + 0.04 * (i % 2), 0.13)], 0.009, 0.003, CHARD, 4)
 
 func con_grafter() -> void:
-	_con_limbs(1.0, CHARL.darkened(0.15), WRAP.darkened(0.28)); _con_torso(1.02, CHARL.darkened(0.15), WRAP.darkened(0.28))
+	_con_limbs(1.0, CHAR, Color("7c8078")); _con_torso(1.02, CHAR, Color("7c8078"))
 	# field cap with ear flaps, round goggles, side-can respirator
 	g.on(HEAD, CLOTH); g.blob(_v(0, 0.11, 0), _v(0.098, 0.135, 0.108), HIDE.lightened(0.1), 10, 7); g.cyl(_v(0, 0.165, 0.005), _v(0, 0.255, 0.01), 0.115, 0.105, OILD.lightened(0.08), 10, false, 1.1); g.box(_v(0, 0.175, -0.135), _v(0.17, 0.018, 0.09), OILD, _v(0.22, 0, 0), Vector2(0.8, 1))
 	for s: int in [-1, 1]:
@@ -193,7 +193,7 @@ func con_grafter() -> void:
 
 func con_skyseed() -> void:
 	rig.merge({"sh": _v(0.19, 0.33, 0), "lean": 0.05}, true)
-	_con_limbs(0.88, CHARL, HIDE.lightened(0.12)); _con_torso(0.9, CHARL, HIDE.lightened(0.12), false)
+	_con_limbs(0.88, CHAR, Color("6a4f38")); _con_torso(0.9, CHAR, Color("6a4f38"), false)
 	# hide flying helmet, wide single-pane goggles, wool collar
 	g.on(HEAD, CLOTH); g.blob(_v(0, 0.12, 0.005), _v(0.104, 0.142, 0.122), HIDE, 11, 8); g.box(_v(0, 0.262, 0.0), _v(0.022, 0.02, 0.17), HIDE.darkened(0.3)); g.ring(_v(0, -0.005, 0.0), Vector3.UP, 0.105, 0.045, WRAP, 12, 5); g.blob(_v(0, 0.055, -0.08), _v(0.06, 0.055, 0.05), HIDE.darkened(0.35), 9, 5)
 	for s: int in [-1, 1]: g.cyl(_v(0.095 * s, 0.11, 0.01), _v(0.12 * s, 0.11, 0.01), 0.04, 0.034, HIDE.darkened(0.25), 9)
@@ -556,21 +556,28 @@ func cho_shatterer() -> void:
 	g.on(HIPS, CRYSTAL, 0.08); g.shard(_v(0, -0.36, 0), _v(0, 0.14, 0), 0.19, IND.lightened(0.12), 6, 0.75)
 
 func cho_prism() -> void:
-	_cho(1.05); rig.sh = _v(0.22, 0.36, 0); _hands(Color("8f91ad"), ICE, 0.034)
-	# one tall three-sided spar cut in clean slices that refract different hues
-	var hues := [Color("565a7c"), Color("7d7f9c"), Color("5d7089"), Color("6a6a92")]
-	for i in 4:
-		var y := -0.16 + i * 0.17; g.on(CHEST, CRYSTAL, 0.08); g.cyl(_v(0, y, 0), _v(0, y + 0.145, 0), 0.115 + 0.018 * i, 0.12 + 0.018 * i, hues[i], 3, true, 0.8)
-	g.on(HEAD, CRYSTAL, 0.1); g.cyl(_v(0, 0.08, 0), _v(0, 0.5, 0.05), 0.15, 0.0, Color("8a89ab"), 3, true, 0.8); _core(HEAD, _v(0, 0.02, 0), 0.03, ICE)
-	g.on(HIPS, CRYSTAL, 0.25); g.cyl(_v(0, -0.62, 0.04), _v(0, -0.02, 0), 0.0, 0.11, Color("6f7194"), 3, true, 0.8)
-	for s: int in [-1, 1]:
-		g.on(_th(s), CRYSTAL, 0.4)
-	g.shard(_v(0, -0.3, 0), _v(0, 0.0, 0), 0.03, ICE, 3, 0.5)
+	_cho(1.05); rig.sh = _v(0.24, 0.36, 0); _hands(Color("3f4157"), Color("6c7088"), 0.036)
+	# a tall splinter split down its length: two dark halves held apart by a thin cold light
+	var dk := Color("2b2d3d"); var md := Color("454860"); var lt := Color("6b6f88")
+	g.on(CHEST, CRYSTAL, 0.02)
+	g.shard(_v(-0.075, -0.3, 0.02), _v(-0.05, 0.74, 0.03), 0.105, dk, 5, 0.62); g.shard(_v(0.08, -0.22, 0.0), _v(0.045, 0.55, 0.01), 0.092, md, 5, 0.55)
+	g.on(CHEST, GLOSS, 1.5); g.shard(_v(0.008, -0.16, -0.012), _v(-0.002, 0.46, 0.0), 0.017, ICE, 4, 0.5)
+	# broken plates still clinging to the split
+	g.on(CHEST, CRYSTAL, 0.03)
+	for i in 7:
+		var s := -1 if i % 2 else 1; var y := -0.1 + i * 0.075
+		g.shard(_v(0.07 * s, y - 0.09, -0.075), _v((0.135 + 0.01 * (i % 3)) * s, y + 0.12, -0.05), 0.034 + 0.006 * (i % 3), [md, dk, lt][i % 3], 4, 0.6)
+	# head: one narrow blade leaning forward over a slit of light
+	g.on(HEAD, CRYSTAL, 0.03); g.shard(_v(0.0, 0.0, 0.03), _v(0.03, 0.46, -0.05), 0.075, dk, 5, 0.3); g.shard(_v(0.07, 0.02, 0.05), _v(0.12, 0.3, 0.06), 0.036, md, 4, 0.35)
+	_core(HEAD, _v(0.0, 0.13, -0.075), 0.022, ICE, 1.8)
+	# trailing splinters below, uneven like a snapped icicle
+	g.on(HIPS, CRYSTAL, 0.03)
+	for q in [[0.0, -0.68, 0.075, dk], [-0.1, -0.44, 0.045, md], [0.095, -0.36, 0.04, lt], [0.03, -0.5, 0.035, md]]: g.shard(_v(q[0] * 1.2, q[1], 0.06), _v(q[0], 0.04, 0.0), q[2], q[3], 5, 0.75)
+	_tail([md, dk], 0.034, 0.34)
 	rig.aux[A2] = {"parent": CHEST, "at": _v(0, 0.2, 0), "anim": "orbit"}
 	for i in 3:
 		var a := TAU * i / 3.0
-		g.on(A2, CRYSTAL, 0.7, 0.5)
-		g.shard(_v(sin(a) * 0.3, -0.12, cos(a) * 0.3), _v(sin(a) * 0.3, 0.16, cos(a) * 0.3), 0.022, hues[i], 3, 0.5)
+		g.on(A2, CRYSTAL, 0.05, 0.6); g.shard(_v(sin(a) * 0.3, -0.12, cos(a) * 0.3), _v(sin(a) * 0.3, 0.16, cos(a) * 0.3), 0.022, lt, 4, 0.5)
 
 func cho_tuner() -> void:
 	_cho(); _tail([VIO.lightened(0.1), ICE], 0.055, 0.36); _hands(VIO.lightened(0.15), ICE, 0.045)

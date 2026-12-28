@@ -103,7 +103,7 @@ func _mesh(m: ArrayMesh) -> MeshInstance3D:
 static func _make_shared() -> void:
 	_skin = Skin.new()
 	for i in BONES: _skin.add_bind(i, Transform3D.IDENTITY)
-	var nt := NoiseTexture2D.new(); nt.width = 128; nt.height = 128; nt.seamless = true
+	var nt := NoiseTexture2D.new(); nt.width = 256; nt.height = 256; nt.seamless = true
 	var fn := FastNoiseLite.new(); fn.seed = 11; fn.frequency = 0.045; fn.fractal_octaves = 5; nt.noise = fn
 	_mat = ShaderMaterial.new(); _mat.shader = Shader.new(); _mat.shader.code = SHADER.replace("//ALPHA", ""); _mat.set_shader_parameter("grime", nt)
 	_cloak_mat = ShaderMaterial.new(); _cloak_mat.shader = Shader.new()
@@ -118,7 +118,8 @@ instance uniform float flash = 0.0;
 instance uniform float power = 1.0;
 varying vec3 bp;
 varying flat float mt;
-void vertex() { bp = CUSTOM0.xyz; mt = UV2.x; }
+varying float hy;
+void vertex() { bp = CUSTOM0.xyz; mt = UV2.x; hy = VERTEX.y; }
 void fragment() {
 	vec3 base = pow(COLOR.rgb, vec3(2.2));
 	base = mix(base, pow(team_color.rgb, vec3(2.2)) * 0.95, UV.y * 0.85);
@@ -138,6 +139,27 @@ void fragment() {
 		glow = base * (0.14 + rim * 0.9) * power; }
 	else if (mt < 5.5) { base *= 0.68 + 0.6 * fine; ROUGHNESS = 0.8; glow = base * rim * 0.12; }
 	else { base *= 0.85 + 0.25 * n; ROUGHNESS = 0.34; SPECULAR = 0.5; }
+	if (mt < 3.5 && UV.x < 0.5) {
+		// field wear: scratches on hard parts, grime in the hollows, mud and frost climbing from the boots, fine relief
+		float hard = step(0.5, mt);
+		float s1 = texture(grime, vec2(uv.x * 9.0 + uv.y * 4.0, uv.y * 0.55 - uv.x * 0.3)).r;
+		float s2 = texture(grime, vec2(uv.y * 8.0 - uv.x * 3.0, uv.x * 0.7 + 0.5)).r;
+		float scr = (smoothstep(0.70, 0.76, s1) + smoothstep(0.72, 0.78, s2)) * hard * smoothstep(0.35, 0.6, n);
+		base = mix(base, base * 1.5 + 0.05, clamp(scr, 0.0, 1.0) * 0.6);
+		base *= mix(0.58, 1.08, smoothstep(0.28, 0.62, n));
+		float mud = smoothstep(0.62, 0.02, hy + (n - 0.5) * 0.7);
+		base = mix(base, vec3(0.062, 0.052, 0.043) * (0.8 + 0.4 * n), mud * 0.78);
+		float rime = smoothstep(0.5, 0.78, n) * smoothstep(0.7, 0.2, hy);
+		base = mix(base, vec3(0.42, 0.46, 0.5), rime * 0.16);
+		ROUGHNESS = mix(ROUGHNESS, 0.95, mud);
+		METALLIC *= 1.0 - mud;
+		float h = fine * 0.0016 + n * 0.003 - scr * 0.002;
+		vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX);
+		vec3 r1 = cross(dy, NORMAL); vec3 r2 = cross(NORMAL, dx);
+		float det = dot(dx, r1);
+		vec3 bent = abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+		if (dot(bent, bent) > 1e-20) { NORMAL = normalize(bent); }
+	}
 	ALBEDO = mix(base, vec3(1.0, 0.86, 0.74), flash * 0.12);
 	EMISSION = base * UV.x * power + glow + vec3(1.0, 0.45, 0.25) * flash * 0.06;
 	//ALPHA
