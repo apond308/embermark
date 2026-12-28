@@ -545,7 +545,9 @@ func _consider_ability(now: float) -> void:
 			go = seen and d > 6.0 and d < 22.0 and aim_ready and not target.has_method("can_enter")
 		_:
 			go = seen and randf() < 0.3
-	if go and a == "dash" and not (_safe(unit.forward(), 5.0) and _safe(unit.forward(), 9.0)): go = false
+	if go and a == "dash": # it goes the way we are moving, not the way we face
+		var way: Vector3 = wish if wish.length() > 0.22 else unit.forward()
+		go = _safe(way, 4.0) and _safe(way, 7.5) and _safe(way, 11.0)
 	if go:
 		_pulse("ability")
 		next_ability = now + 1.5
