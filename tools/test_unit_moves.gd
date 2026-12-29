@@ -63,7 +63,7 @@ func _ready() -> void:
 	var car := FakeCar.new(); car.position = Vector3(-40, 0, 4); add_child(car); m.vehicles.append(car); a.cmd.use = true; await wait(0.2); var in_car: bool = a.vehicle == car and not a.model.visible; car.position.x = -50; await wait(0.2)
 	ok("ride follows", in_car and a.vehicle == car and a.global_position.distance_to(car.position) < 0.1); a.cmd.use = false; await wait(0.1); a.cmd.use = true; await wait(0.2); ok("exits", a.vehicle == null and a.model.visible and a.collision_layer == 2, a.global_position)
 	# damage, shield, heal, launch, fall, death
-	b.take_damage(50, a, "rivet_gun", b.global_position + Vector3.UP); ok("damage", is_equal_approx(b.hp, 80.0)); b.heal(500, a); ok("heal clamps", b.hp == b.max_hp)
+	var whole: float = b.hp; b.take_damage(50, a, "rivet_gun", b.global_position + Vector3.UP); ok("damage", is_equal_approx(b.hp, whole - 50.0), "%s of %s" % [b.hp, whole]); b.heal(500, a); ok("heal clamps", b.hp == b.max_hp)
 	b.launch(Vector3(0, 22, 0)); await wait(3.2); ok("fall damage", b.hp < b.max_hp and b.alive, b.hp)
 	b.take_damage(500, a, "rivet_gun", b.global_position + Vector3.UP); ok("dies", not b.alive and b.collision_layer == 0); await wait(7.6); ok("corpse freed", not is_instance_valid(b) and m.units.size() > 0)
 	# cost of a crowd

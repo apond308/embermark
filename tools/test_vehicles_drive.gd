@@ -3,14 +3,14 @@ extends RefCounted
 const V := "res://scripts/vehicles/vehicle.gd"
 
 class FakeCombat extends Node:
-	var shots := []; var blasts := 0
+	var shots := []; var blasts := 0; var mode := 0; var base := 0
 	func fire(shooter, id, origin, dir, _team, extra := {}) -> void: shots.append([id, origin, dir, extra.get("attacker"), shooter])
 	func explode(pos, r, _d, a, _t, _w, _v := 1.0, _e = null) -> void: blasts += 1; Bus.explosion.emit(pos, r, Color.ORANGE, a)
 class FakeMatch extends Node3D:
 	var kit; var combat; var units := []; var vehicles := []
 	func team_color(t: int) -> Color: return Color("4f86c6") if t == 0 else Color("c65a4f")
 class FakeUnit extends CharacterBody3D:
-	var team := 0; var alive := true; var vehicle = null; var seat := -1; var is_player := false; var is_hero := false; var yaw := 0.0; var model = null; var hurt := 0.0; var flung := Vector3.ZERO
+	var person := 0; var nid := 0; var remote := false; var team := 0; var alive := true; var vehicle = null; var seat := -1; var is_player := false; var is_hero := false; var yaw := 0.0; var model = null; var hurt := 0.0; var flung := Vector3.ZERO
 	func take_damage(a, _b, _w, _p := Vector3.ZERO, _h := false) -> void: hurt += a
 	func launch(v: Vector3) -> void: flung = v
 	func die(_k, _w) -> void: alive = false
@@ -74,7 +74,7 @@ func _extras(kit) -> void:
 		var v = make(vid, kit.on_ground(0, 24)); var d := rider(); v.enter(d); v.cmd.throttle = 1.0; var hi := 0.0; var below := 0.0
 		for i in 520: await ticks(1); hi = maxf(hi, v.global_position.y); below = minf(below, v.global_position.y - kit.height(v.global_position.x, v.global_position.z))
 		ok(hi > 1.8, "%s climbs the ramp (highest %.1f)" % [vid, hi]); ok(below > -0.6, "never sinks under ground (%.2f)" % below); v.queue_free(); await ticks(2)
-	var a = make("cho_lark", kit.on_ground(0, 45)); var p := rider(); p.is_player = true; a.enter(p); a.cmd.lift = 1.0; await ticks(80); a.cmd.lift = 0.0; a.cmd.throttle = 1.0; a.cmd.aim_yaw = 0.5; a.cmd.aim_pitch = -0.4; await ticks(120)
+	var a = make("cho_lark", kit.on_ground(0, 45)); var p := rider(); p.is_player = true; p.person = 1; a.enter(p); a.cmd.lift = 1.0; await ticks(80); a.cmd.lift = 0.0; a.cmd.throttle = 1.0; a.cmd.aim_yaw = 0.5; a.cmd.aim_pitch = -0.4; await ticks(120)
 	ok(absf(wrapf(a.yaw - 0.5, -PI, PI)) < 0.15, "player flyer turns toward the view (%.2f)" % a.yaw); ok(a.alive and a.altitude > 1.0, "ground cushion holds in a dive (%.1f m)" % a.altitude)
 	var b: AABB = kit.bounds; await ticks(200); ok(b.has_point(a.global_position), "stays inside the arena")
 	a.take_damage(1.0e5, null, "x"); var n0: int = m.combat.blasts; await ticks(240); ok(m.combat.blasts > n0, "shot-down flyer crashes with a second blast")

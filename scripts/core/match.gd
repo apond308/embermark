@@ -33,6 +33,7 @@ var combat: Node
 var ai: Node
 var nav
 var hud = null
+var menu_open := false                 ## online the battle goes on behind the pause menu
 var elapsed := 0.0
 var over := false
 var started := false
@@ -44,6 +45,12 @@ var kills: Array = [0, 0]
 var hero_unlocked_at: Array = [-1.0, -1.0]   ## match time of the pending hero unlock, -1 when none
 var wipe_left: Array = [-1.0, -1.0]          ## seconds until a team with no posts and no soldiers loses, -1 when safe
 var player_oob_left := -1.0                  ## seconds left to return to the battle, -1 when inside
+## Everyone who plays rather than watches the computer play: id -> {name, team, unit, died_at, pending, watching, stat}. On one computer that
+## is just person 1. `player` is always the soldier of the person sitting here, whose id is `me`.
+var people := {}
+var me := 1
+var net: Node = null                         ## scripts/net/battle.gd during an online battle
+var guest := false                           ## online, and somebody else's computer runs this battle
 
 var world: Node3D
 var units_node: Node3D
@@ -55,9 +62,6 @@ var _rng := RandomNumberGenerator.new()
 var _drain: Array = [0.0, 0.0]
 var _bled: Array = [false, false]
 var _pool: Array = [[], []]                  # stats ids of dead bots, waiting to be handed to the next recruit
-var _player_stat_id := 0
-var _player_died_at := -100.0
-var _pending_player := {}
 var _hero_goal: Array = [HERO_FIRST, HERO_FIRST]
 var _hero_next: Array = [0, 0]
 var _oob := {}                               # unit instance id -> seconds outside
@@ -75,6 +79,19 @@ func setup(config: Dictionary) -> void:
 	var uneven: Array = cfg.get("tickets_by_team", [cfg.tickets, cfg.tickets])      # campaign battles may start unequal
 	tickets = [int(uneven[0]), int(uneven[1])]; start_tickets = tickets.duplicate()
 	name = "Match"
+	if cfg.get("online", false):
+		net = Net.battle; guest = not Net.is_host; me = Net.me
+	for id: int in cfg.get("people", {}): add_person(id, cfg.people[id].name, cfg.people[id].team)
+	if people.is_empty(): add_person(1, str(cfg.get("player_name", "You")), int(cfg.player_team))
+	if net != null: net.begin(self)
+
+func add_person(id: int, called: String, team: int) -> void:
+	people[id] = {"name": called, "team": team, "unit": null, "died_at": -100.0, "pending": {}, "watching": team < 0, "stat": 0}
+
+## Somebody left an online battle.
+func remove_person(id: int) -> void:
+	if not people.has(id): return
+	_withdraw(id); people.erase(id)
 
 func _ready() -> void:
 	_rng.randomize()
@@ -93,9 +110,9 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	_make_posts()
 	_make_pads()
-	nav = _make_system("res://scripts/ai/nav.gd", "Nav")
+	if not guest: nav = _make_system("res://scripts/ai/nav.gd", "Nav")
 	combat = _make_system("res://scripts/combat/combat.gd", "Combat")
-	ai = _make_system("res://scripts/ai/ai_director.gd", "Ai")
+	if not guest: ai = _make_system("res://scripts/ai/ai_director.gd", "Ai")
 	controller = _make_system("res://scripts/core/player_controller.gd", "Controller")
 	await _warm_up()
 	while nav != null and nav.has_method("is_ready") and not nav.is_ready() and _nav_wait < NAV_WAIT:
@@ -262,21 +279,31 @@ func spawn_yaw(pos: Vector3, team: int) -> float:
 
 # --- spawning -------------------------------------------------------------------------------------------------------
 
-## Soldiers of `team` who are not on the field yet and may still be sent in. While the player waits to deploy, one place is theirs.
+## Soldiers of `team` who are not on the field yet and may still be sent in. Everyone who waits to deploy has a place kept for them.
 func waiting(team: int) -> int:
-	return maxi(0, tickets[team] - alive_count(team) - (1 if _player_waits(team) else 0))
+	var kept := 0
+	for id in people: if people[id].team == team and not people[id].watching and not is_alive(id): kept += 1
+	return maxi(0, tickets[team] - alive_count(team) - kept)
 
-func _player_waits(team: int) -> bool:
-	return team == int(cfg.player_team) and not is_player_alive() and not (controller != null and controller.spectating)
+func is_alive(id: int) -> bool:
+	var u = people[id].unit if people.has(id) else null
+	return u != null and is_instance_valid(u) and u.alive
+
+## How many people fight on a side.
+func people_on(team: int) -> int:
+	var n := 0
+	for id in people: if people[id].team == team: n += 1
+	return n
 
 ## False once everyone the player's army has left is already on the field.
 func player_may_deploy() -> bool:
 	var team := int(cfg.player_team)
 	return team >= 0 and not over and tickets[team] > alive_count(team)
 
-func spawn_unit(class_id: String, team: int, pos: Vector3, yaw: float, is_player := false):
+## `person` is who will play this soldier, 0 for a bot.
+func spawn_unit(class_id: String, team: int, pos: Vector3, yaw: float, person := 0):
 	if over: return null
-	if (tickets[team] - alive_count(team) if is_player else waiting(team)) <= 0: return null
+	if (tickets[team] - alive_count(team) if person != 0 else waiting(team)) <= 0: return null
 	var def: Dictionary = Data.unit_def(class_id)
 	if def.hero:
 		if not hero_available(team).has(class_id): return null
@@ -284,33 +311,37 @@ func spawn_unit(class_id: String, team: int, pos: Vector3, yaw: float, is_player
 	var script: GDScript = load("res://scripts/units/unit.gd")
 	if script == null or not script.can_instantiate(): return null
 	var u = script.new()
-	u.setup(self, class_id, team, is_player)
+	u.setup(self, class_id, team, person == me)
+	u.person = person; u.remote = net != null and not net.runs(u)
 	u.position = pos; u.yaw = yaw; u.rotation.y = yaw
-	_enlist(u, is_player)
+	_enlist(u, person)
 	units.append(u)
 	units_node.add_child(u)
-	if is_player: player = u
+	if person != 0: people[person].unit = u
+	if person == me: player = u
+	if net != null: net.adopt(u)
 	Bus.unit_spawned.emit(u)
 	return u
 
 ## Scoreboard rows belong to people, not bodies: a recruit takes over the row of a fallen comrade.
-func _enlist(u, is_player: bool) -> void:
+func _enlist(u, person: int) -> void:
 	var rec := {}
-	if is_player:
-		if stats.has(_player_stat_id): rec = stats[_player_stat_id]; stats.erase(_player_stat_id)
-		if rec.is_empty() or rec.team != u.team: rec = _new_record(str(cfg.get("player_name", "You")), u.team, true)
-		_player_stat_id = u.get_instance_id()
+	if person != 0:
+		var p: Dictionary = people[person]
+		if stats.has(p.stat): rec = stats[p.stat]; stats.erase(p.stat)
+		if rec.is_empty() or rec.team != u.team: rec = _new_record(p.name, u.team, person)
+		p.stat = u.get_instance_id()
 	else:
 		while not _pool[u.team].is_empty() and rec.is_empty():
 			var old: int = _pool[u.team].pop_front()
 			if stats.has(old): rec = stats[old]; stats.erase(old)
-		if rec.is_empty(): rec = _new_record(_make_name(faction_of(u.team)), u.team, false)
+		if rec.is_empty(): rec = _new_record(_make_name(faction_of(u.team)), u.team, 0)
 	rec.class_id = u.class_id
-	u.unit_name = rec.name if not u.is_hero else u.def.name
+	u.unit_name = rec.name if not u.is_hero or (person != 0 and net != null) else u.def.name
 	stats[u.get_instance_id()] = rec
 
-func _new_record(n: String, team: int, is_player: bool) -> Dictionary:
-	return {"name": n, "team": team, "kills": 0, "deaths": 0, "captures": 0, "score": 0, "class_id": "", "is_player": is_player}
+func _new_record(n: String, team: int, person: int) -> Dictionary:
+	return {"name": n, "team": team, "kills": 0, "deaths": 0, "captures": 0, "score": 0, "class_id": "", "is_player": person == me, "person": person}
 
 const NAMES := {
 	"concord": [["Bram", "Sorrel", "Oleander", "Fenn", "Hazel", "Quill", "Tamsin", "Alder", "Rue", "Corin", "Maple", "Yarrow"], ["Rootwell", "Barkley", "Underbough", "Pith", "Graftson", "Mossend", "Applegarth", "Sapwood", "Thistledown", "Windfall"]],
@@ -336,44 +367,72 @@ func request_player_spawn(class_id: String, post) -> bool:
 		Bus.ui_sound.emit("deny"); return false
 	if not (Data.FACTIONS[faction_of(team)].classes as Array).has(class_id) and not hero_available(team).has(class_id):
 		Bus.ui_sound.emit("deny"); return false
-	_pending_player = {"class": class_id, "post": post}
-	_try_player_spawn()
+	if guest: net.ask(["spawn", class_id, post.id]); return true
+	return request_spawn(me, class_id, post.id)
+
+## The same for anybody. False when the request makes no sense.
+func request_spawn(id: int, class_id: String, post_id: String) -> bool:
+	if not people.has(id) or over or people[id].team < 0 or is_alive(id): return false
+	var team: int = people[id].team; var post := post_by_id(post_id)
+	if post == null or post.team != team or tickets[team] <= alive_count(team): return false
+	if not (Data.FACTIONS[faction_of(team)].classes as Array).has(class_id) and not hero_available(team).has(class_id): return false
+	people[id].watching = false
+	people[id].pending = {"class": class_id, "post": post}
+	_try_spawn(id)
 	return true
 
 ## Takes back a deploy request that is still waiting for the respawn delay.
-func cancel_player_spawn() -> void: _pending_player = {}
+func cancel_player_spawn() -> void:
+	if guest: net.ask(["cancel"])
+	else: cancel_spawn(me)
+func cancel_spawn(id: int) -> void: if people.has(id): people[id].pending = {}
 
-func player_respawn_in() -> float:
-	return maxf(0.0, _player_died_at + PLAYER_RESPAWN_DELAY - elapsed)
+func player_respawn_in() -> float: return respawn_in(me)
+func respawn_in(id: int) -> float:
+	return maxf(0.0, people[id].died_at + PLAYER_RESPAWN_DELAY - elapsed) if people.has(id) else 0.0
 
 func is_player_alive() -> bool:
 	return player != null and is_instance_valid(player) and player.alive
 
-func _try_player_spawn() -> void:
-	if _pending_player.is_empty() or player_respawn_in() > 0.0 or not started: return
-	var post: Node3D = _pending_player.post
-	var class_id: String = _pending_player["class"]
-	_pending_player = {}
-	var team := int(cfg.player_team)
+func _try_spawn(id: int) -> void:
+	var p: Dictionary = people[id]
+	if p.pending.is_empty() or respawn_in(id) > 0.0 or not started: return
+	var post: Node3D = p.pending.post
+	var class_id: String = p.pending["class"]
+	p.pending = {}
+	var team: int = p.team
 	var ours := open_posts(team)
 	if ours.is_empty(): return
 	if not ours.has(post): post = ours[0]
 	if Data.HEROES.has(class_id) and not hero_available(team).has(class_id):
 		class_id = Data.FACTIONS[faction_of(team)].classes[0]
 	var pos := spawn_point(post)
-	spawn_unit(class_id, team, pos, spawn_yaw(pos, team), true)
+	spawn_unit(class_id, team, pos, spawn_yaw(pos, team), id)
 
 ## The player leaves the body without a death on the record and watches with the free camera.
 func player_switch_to_spectate() -> void:
-	_pending_player = {}
-	if is_player_alive():
-		var u = player
-		if u.vehicle != null and is_instance_valid(u.vehicle): u.vehicle.exit(u)
-		units.erase(u)
-		u.alive = false
-		u.queue_free()
+	if guest: net.ask(["watch"]); people[me].watching = true
+	else: watch(me)
 	player = null
 	if controller != null: controller.set_spectate(true)
+
+## Somebody watches from now on, and no place is kept for them.
+func watch(id: int) -> void:
+	if not people.has(id): return
+	_withdraw(id); people[id].watching = true
+
+## Takes a person's soldier off the field without a death on the record.
+func _withdraw(id: int) -> void:
+	people[id].pending = {}
+	if not is_alive(id): return
+	var u = people[id].unit
+	if u.vehicle != null and is_instance_valid(u.vehicle):
+		var v = u.vehicle; v.exit(u)
+		if u.vehicle != null: v.seats[u.seat] = null; u.vehicle = null; v._hand_over()      # too high to climb out
+	units.erase(u); people[id].unit = null
+	u.alive = false
+	if net != null: net.removed(u)
+	u.queue_free()
 
 # --- heroes ---------------------------------------------------------------------------------------------------------
 
@@ -414,25 +473,27 @@ func _attacker_unit(a):
 func _on_unit_killed(unit, killer, _weapon_id) -> void:
 	var id: int = unit.get_instance_id()
 	_oob.erase(id)
+	if unit.person != 0 and people.has(unit.person): people[unit.person].died_at = elapsed
+	if unit.is_player: player_oob_left = -1.0
+	if guest: return
 	if stats.has(id):
 		stats[id].deaths += 1
-		if not unit.is_player: _pool[unit.team].append(id)
+		if unit.person == 0: _pool[unit.team].append(id)
 	var k = _attacker_unit(killer)
 	if k != null and k.team != unit.team:
 		kills[k.team] += 1
 		var kid: int = k.get_instance_id()
 		if stats.has(kid): stats[kid].kills += 1
 		add_score(k, SCORE.hero_kill if unit.is_hero else SCORE.kill)
-	if unit.is_player:
-		_player_died_at = elapsed
-		player_oob_left = -1.0
 	_spend_ticket(unit.team)      # last, so the result of a final kill includes that kill
 
 func _on_unit_healed(unit, amount, healer) -> void:
+	if guest: return
 	var h = _attacker_unit(healer)
 	if h != null and h != unit: add_score(h, float(amount) * SCORE.heal_per_hp)
 
 func _on_post_captured(post, team) -> void:
+	if guest: return
 	for u in post.occupants[team]:
 		if not is_instance_valid(u): continue
 		if stats.has(u.get_instance_id()): stats[u.get_instance_id()].captures += 1
@@ -440,6 +501,7 @@ func _on_post_captured(post, team) -> void:
 	if started: Bus.announce.emit("%s holds %s" % [Data.FACTIONS[faction_of(team)].name, post.post_name], -1)
 
 func _on_post_neutralized(post, prev_team) -> void:
+	if guest: return
 	for u in post.occupants[1 - prev_team]: add_score(u, SCORE.neutralise)
 	Bus.announce.emit("We have lost %s" % post.post_name, prev_team)
 
@@ -450,7 +512,7 @@ func _spend_ticket(team: int) -> void:
 	while _low_said[team] < LOW_TICKETS.size() and tickets[team] <= LOW_TICKETS[_low_said[team]]:
 		if tickets[team] == LOW_TICKETS[_low_said[team]]:
 			Bus.announce.emit("Only %d reinforcements left" % tickets[team], team)
-			if tickets[team] <= 10 and int(cfg.player_team) == 1 - team: Bus.announce.emit("Only %d enemies left" % tickets[team], 1 - team)
+			if tickets[team] <= 10 and people_on(1 - team) > 0: Bus.announce.emit("Only %d enemies left" % tickets[team], 1 - team)
 		_low_said[team] += 1
 	if tickets[team] <= 0: end_match(1 - team, "tickets")
 
@@ -461,10 +523,9 @@ func _physics_process(delta: float) -> void:
 	elapsed += delta
 	_prune()
 	if over: return
-	_try_player_spawn()
-	if int(cfg.player_team) >= 0 and not is_player_alive() and player_respawn_in() <= 0.0 and not player_may_deploy() and controller != null and not controller.spectating:
-		_pending_player = {}; controller.set_spectate(true)
-		Bus.announce.emit("No reinforcements left. Your last soldiers fight on", int(cfg.player_team))
+	if guest: _guest_rules(delta); return
+	for id in people: _try_spawn(id)
+	_check_last_stand()
 	for t in 2: _tick_drain(t, delta)
 	_slow_t += delta
 	if _slow_t >= 0.25:
@@ -472,6 +533,36 @@ func _physics_process(delta: float) -> void:
 		if not over: _check_wipe(_slow_t)
 		if not over: _tick_pads(_slow_t)
 		_slow_t = 0.0
+
+func _check_last_stand() -> void:
+	if int(cfg.player_team) >= 0 and not is_player_alive() and player_respawn_in() <= 0.0 and not player_may_deploy() and controller != null and not controller.spectating:
+		player_switch_to_spectate()
+		_whisper("No reinforcements left. Your last soldiers fight on")
+
+## An announcement for the person at this computer only.
+func _whisper(text: String) -> void:
+	if net != null: net.hush = true
+	Bus.announce.emit(text, int(cfg.player_team))
+	if net != null: net.hush = false
+
+## An online guest keeps only its own warnings; the host runs the rules.
+func _guest_rules(delta: float) -> void:
+	_check_last_stand()
+	_slow_t += delta
+	if _slow_t < 0.25: return
+	if is_player_alive():
+		var b: AABB = kit.bounds; var p: Vector3 = player.global_position
+		if p.x >= b.position.x and p.x <= b.end.x and p.z >= b.position.z and p.z <= b.end.z and p.y <= b.end.y: player_oob_left = -1.0
+		elif player_oob_left < 0.0: player_oob_left = OOB_TIME; _whisper("Return to the battle")
+		else: player_oob_left = maxf(0.0, player_oob_left - _slow_t)
+	_slow_t = 0.0
+
+## Online guest: the host says it is over.
+func hear_end(r: Dictionary) -> void:
+	if over: return
+	over = true; tickets = r.tickets; kills = r.kills
+	result = r.merged({"stats": stats.duplicate(true), "map": cfg.map, "factions": cfg.factions, "player_team": cfg.player_team, "cfg": cfg})
+	Bus.match_ended.emit(result)
 
 func _prune() -> void:
 	# in place: other systems keep a reference to these arrays
@@ -521,7 +612,7 @@ func _check_bounds(dt: float) -> void:
 				_oob.erase(id)
 				if u.is_player: player_oob_left = -1.0
 			continue
-		if not _oob.has(id) and u.is_player: Bus.announce.emit("Return to the battle", u.team)
+		if not _oob.has(id) and u.is_player: _whisper("Return to the battle")
 		_oob[id] = float(_oob.get(id, 0.0)) + dt
 		if u.is_player: player_oob_left = maxf(0.0, OOB_TIME - _oob[id])
 		if _oob[id] >= OOB_TIME: u.die(null, "")
@@ -577,6 +668,7 @@ func _watch_parked(pad: Dictionary, v, dt: float) -> void:
 	var stale: bool = not pad.used and owner_now >= 0 and owner_now != pad.owner
 	if stale or (away and pad.idle > VEHICLE_ABANDON and enemies_near(v.global_position, -1, 25.0).is_empty()):
 		vehicles.erase(v)
+		if net != null: net.removed(v)
 		v.queue_free()
 		pad.vehicle = null; pad.wait = 3.0 if stale else 8.0
 
@@ -598,6 +690,7 @@ func _spawn_vehicle(pad: Dictionary, team: int) -> void:
 	pad.vehicle = v; pad.used = false; pad.idle = 0.0; pad.owner = team
 	vehicles.append(v)
 	vehicles_node.add_child(v)
+	if net != null: net.car_added(v)
 
 func _on_vehicle_destroyed(vehicle, killer) -> void:
 	for pad: Dictionary in _pads:

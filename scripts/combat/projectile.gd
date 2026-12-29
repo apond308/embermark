@@ -27,6 +27,7 @@ class Shot:
 	var angle := 0.0
 	var puff_at := 0.0
 	var resting := false
+	var mode := 0            # see combat.mode
 
 enum Look { BEAD, RIVET, SHARD, HARPOON, POD, INGOT, BELL, CHARGE, LANTERN, SEEDCASE, CANISTER, PRISM, FLOAT }
 
@@ -69,6 +70,7 @@ func launch(weapon_id: String, def: Dictionary, pos: Vector3, vel: Vector3, team
 	s.flavour = flavour; s.color = color; s.angle = randf() * TAU; s.puff_at = 0.03
 	s.spin = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized() * randf_range(5, 11)
 	_choose_look(s)
+	s.mode = combat.mode if "mode" in combat else 0
 	shots.append(s)
 	return s
 
@@ -108,7 +110,7 @@ func _physics_process(delta: float) -> void:
 func _step(s: Shot, dt: float) -> bool:
 	s.age += dt; s.prev = s.pos
 	if s.fuse > 0.0 and s.age >= s.fuse:
-		combat.shot_fused(s); return true
+		_land(s, {}); return true
 	if s.resting: return false
 	if s.attacker != null and not is_instance_valid(s.attacker): s.attacker = null
 	s.vel.y -= s.grav * dt
@@ -121,7 +123,7 @@ func _step(s: Shot, dt: float) -> bool:
 			s.pos += move; break
 		if s.fuse < 0.0:
 			s.pos = hit.position
-			combat.shot_hit(s, hit); return true
+			_land(s, hit); return true
 		# grenades bounce until the fuse runs out
 		var n: Vector3 = hit.normal
 		s.pos = hit.position + n * 0.06
@@ -132,10 +134,16 @@ func _step(s: Shot, dt: float) -> bool:
 		move = s.vel * dt * 0.4
 	s.left -= budget
 	if s.left <= 0.0 or s.age > 12.0 or s.pos.y < -200.0:
-		if s.def.splash > 0.0 and s.age <= 12.0 and s.pos.y >= -200.0: combat.shot_fused(s)
+		if s.def.splash > 0.0 and s.age <= 12.0 and s.pos.y >= -200.0: _land(s, {})
 		return true
 	if s.look >= Look.POD and s.age > s.puff_at and fx: _trail_puff(s)
 	return false
+
+func _land(s: Shot, hit: Dictionary) -> void:
+	var was: int = combat.mode; combat.mode = s.mode
+	if hit.is_empty(): combat.shot_fused(s)
+	else: combat.shot_hit(s, hit)
+	combat.mode = was
 
 func _trail_puff(s: Shot) -> void:
 	s.puff_at = s.age + 0.035

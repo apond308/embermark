@@ -167,7 +167,7 @@ func _notice_rate(e: Node3D, d: float, facing: float, is_vehicle: bool, now: flo
 		if e.get("crouching") == true: r *= 0.55
 	if director.is_loud(e, now): r *= 2.5
 	if e == unit.last_attacker and now - hurt_at < 3.0: r *= 3.0
-	if director.is_human(e): r *= director.human_notice()
+	if director.is_human(e): r *= director.human_notice(e)
 	return r
 
 func _perceive(now: float, dt: float) -> void:
@@ -221,7 +221,7 @@ func _perceive(now: float, dt: float) -> void:
 		target = best; target_visible = true; target_seen_at = now; target_since = now
 		last_known = best.global_position; last_vel = _vel(best)
 		react_at = now + lerpf(0.6, 0.16, skill) * randf_range(0.7, 1.6) * (1.0 if fresh else 0.6)
-		if director.is_human(best): react_at += director.human_delay() * randf_range(0.6, 1.4)
+		if director.is_human(best): react_at += director.human_delay(best) * randf_range(0.6, 1.4)
 		director.report_contact(team, best)
 
 func _desire(e: Node3D, d: float, facing: float, is_vehicle: bool) -> float:
@@ -951,7 +951,7 @@ func _vehicle_target(v: Node3D, now: float, driving: bool) -> void:
 		var e: Node3D = cands[i][1]
 		if director.clear(eye, e.global_position + Vector3(0, _aim_height(e), 0), e, v):
 			target = e; target_visible = true; target_seen_at = now; target_since = now
-			react_at = now + lerpf(1.1, 0.35, skill) * randf_range(0.8, 1.3) + position().distance_to(e.global_position) * 0.01 + (director.human_delay() if director.is_human(e) else 0.0)
+			react_at = now + lerpf(1.1, 0.35, skill) * randf_range(0.8, 1.3) + position().distance_to(e.global_position) * 0.01 + (director.human_delay(e) if director.is_human(e) else 0.0)
 			return
 
 func _think_ground(v: Node3D, now: float) -> void:

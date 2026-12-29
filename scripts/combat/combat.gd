@@ -27,9 +27,16 @@ var deployables: Array = []         ## live deployables, both teams
 var _query := PhysicsRayQueryParameters3D.new()
 var _los := PhysicsRayQueryParameters3D.new()
 var _depth := 0                     # explosions caused by explosions
+## What the attack being worked out now does: REAL harm; nothing, because another computer decides about it and this one only shows it
+## (GHOST); or harm we report to the host, because we are an online guest (MINE). Always REAL in a battle on one computer.
+enum { REAL, GHOST, MINE }
+var mode := REAL
+var base := REAL                    # mode outside any attack
+var dice := RandomNumberGenerator.new()      # spread. Seeded per shot, so every computer draws the same tracers
 
 func setup(match_node: Node) -> void:
 	game = match_node
+	if game.get("guest") == true: base = GHOST; mode = GHOST
 
 func _ready() -> void:
 	_query.collision_mask = ALL; _los.collision_mask = WORLD
@@ -49,16 +56,25 @@ func now() -> float:
 	return float(game.elapsed) if game and "elapsed" in game else fx.now
 
 func _on_match_started(m: Node) -> void:
-	if m != game or game.get("kit") == null: return
+	if m != game or game.get("kit") == null or game.get("guest") == true: return      # a guest hears of them from the host
 	for t: Dictionary in game.kit.turrets: place("emplacement", int(t.get("team", -1)), t.pos, float(t.get("yaw", 0.0)), null)
 
 ## Create a deployable. kinds: turret, emplacement, mine, medkit, ammo_crate, shield_wall
 func place(kind: String, team: int, pos: Vector3, yaw: float, owner_unit, opts := {}) -> StaticBody3D:
+	if game.get("guest") == true and not opts.has("nid"): return null      # only the host places things
 	var d := Deployable.new()
 	d.setup(self, kind, team, pos, yaw, owner_unit, opts)
 	_holder("Projectiles").add_child(d)
 	deployables.append(d)
+	var net = game.get("net")
+	if net != null:
+		if opts.has("nid"): d.nid = opts.nid; net.things[d.nid] = d; d._born -= float(opts.age)
+		else: net.placed(d)
 	return d
+
+## Pushes a target, unless this attack is only for show here.
+func shove(n, vel: Vector3) -> void:
+	if mode != GHOST and is_instance_valid(n) and n.has_method("launch") and n.get("alive"): n.launch(vel)
 
 # ---------------------------------------------------------------- queries
 
@@ -130,12 +146,18 @@ func fire(shooter, weapon_id: String, origin: Vector3, dir: Vector3, team: int, 
 	dir = dir.normalized()
 	var muzzle: Vector3 = extra.get("muzzle", origin)
 	var flavour: String = fx.weapon_flavour(weapon_id, shooter)
-	fx.ctx_flavour = flavour
+	fx.ctx_flavour = flavour if d.kind != "thrown" else fx.flavour_of(attacker)
 	Bus.shot_fired.emit(shooter, weapon_id, muzzle, dir)
 	var ex := _rids(shooter, attacker)
 	var spread := deg_to_rad(float(d.spread)) * float(extra.get("spread_mult", 1.0))
 	# scoped rifles are only precise when aimed
 	if d.zoom >= 4.0 and shooter != null and shooter.get("aiming") == false: spread += deg_to_rad(2.2)
+	spread = extra.get("spread", spread)
+	var roll: int = extra.get("seed", randi() & 0xffff); dice.seed = roll
+	var was := mode; var net = game.get("net") if game else null
+	if net != null:
+		mode = extra.mode if extra.has("mode") else net.mode_for(shooter, attacker)
+		if not extra.has("mode") and mode != GHOST: net.fired(shooter, weapon_id, origin, dir, spread, roll, attacker)
 	match d.kind:
 		"projectile":
 			var col: Color = d.color if d.color != Color.WHITE else Fx.FLAVOUR[flavour].col
@@ -143,12 +165,15 @@ func fire(shooter, weapon_id: String, origin: Vector3, dir: Vector3, team: int, 
 		"hitscan": _hitscan(weapon_id, d, origin, muzzle, dir, spread, team, attacker, ex)
 		"beam": _beam(weapon_id, d, origin, muzzle, _scatter(dir, spread * 0.3), team, attacker, ex)
 		"melee": _melee(weapon_id, d, shooter, origin, dir, team, attacker, ex)
-		"thrown": shots.launch(weapon_id, d, origin, dir * float(d.speed), team, attacker, ex, flavour, d.color)
+		"thrown":
+			var fl: String = fx.flavour_of(attacker)
+			shots.launch(weapon_id, d, origin, dir * float(d.speed), team, attacker, ex, fl, Fx.FLAVOUR[fl].col)
+	mode = was
 
 func _scatter(dir: Vector3, spread: float) -> Vector3:
 	if spread <= 0.0: return dir
 	var side := dir.cross(Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT).normalized(); var up := side.cross(dir)
-	var a := randf() * TAU; var r := tan(minf(spread, 1.0)) * sqrt(randf())
+	var a := dice.randf() * TAU; var r := tan(minf(spread, 1.0)) * sqrt(dice.randf())
 	return (dir + side * cos(a) * r + up * sin(a) * r).normalized()
 
 func _hitscan(id: String, d: Dictionary, origin: Vector3, muzzle: Vector3, dir: Vector3, spread: float, team: int, attacker, ex: Array[RID]) -> void:
@@ -243,6 +268,8 @@ func _needs_mending(n, id: String) -> bool:
 
 func _mend(n, id: String, attacker) -> bool:
 	if not _needs_mending(n, id): return false
+	if mode == GHOST: return true
+	if mode == MINE: game.net.ask(["mend", n.nid, id]); return true
 	if _is(n, UNITS): n.heal(MEND[Data.base_id(id)][0], attacker)
 	else: n.repair(MEND[Data.base_id(id)][1])
 	return true
@@ -263,7 +290,7 @@ func _melee(id: String, d: Dictionary, shooter, origin: Vector3, dir: Vector3, t
 		var p := center_of(n) - flat * 0.3
 		Bus.impact.emit(p, -flat, id, n)
 		hurt(n, d.damage, attacker, id, p, false, d.vs_vehicle, 1.0, team)
-		if is_instance_valid(n) and n.has_method("launch") and n.get("alive"): n.launch(flat * 7.0 + Vector3.UP * 3.0)
+		shove(n, flat * 7.0 + Vector3.UP * 3.0)
 	if struck.is_empty():
 		var hit := cast(origin, origin + dir * reach, team, ex)
 		if not hit.is_empty(): Bus.impact.emit(hit.position, hit.normal, id, null)
@@ -315,7 +342,7 @@ func is_headshot(n, pos: Vector3) -> bool:
 	return pos.y > (n.head_line() if n.has_method("head_line") else n.global_position.y + 1.48)
 
 func hurt(n, amount: float, attacker, weapon_id: String, pos: Vector3, head: bool, vs_vehicle: float, head_mult: float, team: int) -> void:
-	if n == null or not is_instance_valid(n) or not n.has_method("take_damage") or n.get("alive") == false: return
+	if mode == GHOST or n == null or not is_instance_valid(n) or not n.has_method("take_damage") or n.get("alive") == false: return
 	if n.get("team") == team and n != attacker: return
 	if attacker != null and not is_instance_valid(attacker): attacker = null
 	if _is(n, VEHICLES): amount *= vs_vehicle; head = false
@@ -348,20 +375,20 @@ func _radial(pos: Vector3, radius: float, damage: float, attacker, team: int, we
 		hurt(n, amount, attacker, weapon_id, pos, false, vs_vehicle, 1.0, team)
 		if k > 0.35 and is_instance_valid(n) and n.has_method("launch") and n.get("alive") and not n.get("is_hero"):
 			var away := c - pos; away.y = 0.0
-			n.launch(away.normalized() * 6.0 * k + Vector3.UP * 4.5 * k)
+			shove(n, away.normalized() * 6.0 * k + Vector3.UP * 4.5 * k)
 
 # ---------------------------------------------------------------- unit actions
 
 func throw_grenade(unit) -> void:
-	var d: Dictionary = Data.WEAPONS.frag
 	var dir: Vector3 = unit.aim_dir(); var eye: Vector3 = unit.eye_pos()
 	var ex := _rids(unit, unit)
 	var hit := cast(eye, eye + dir * 0.6, unit.team, ex)
 	var from := eye + dir * (0.5 if hit.is_empty() else maxf(0.0, eye.distance_to(hit.position) - 0.1))
-	Bus.shot_fired.emit(unit, "frag", from, dir)
-	var fl: String = fx.flavour_of(unit)
-	shots.launch("frag", d, from, dir * float(d.speed), unit.team, unit, ex, fl, Fx.FLAVOUR[fl].col)
+	fire(unit, "frag", from, dir, unit.team, {"attacker": unit, "spread": 0.0})
 
 ## False when the ability cannot be used right now (the unit then keeps its cooldown).
 func use_ability(unit) -> bool:
+	if game.get("guest") == true:       # the host uses it for us, but what only moves ourselves starts at once
+		game.net.ask(["ability"])
+		if not unit.def.ability in game.net.LOCAL: return false
 	return abilities.use(unit)

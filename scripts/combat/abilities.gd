@@ -17,6 +17,7 @@ var _mark_mat: StandardMaterial3D
 func setup(combat_node: Node) -> void:
 	combat = combat_node; fx = combat_node.fx
 
+## On an online guest this only shows what the host did, apart from moving our own soldier.
 func use(unit) -> bool:
 	if unit == null or not is_instance_valid(unit) or not unit.alive or unit.vehicle != null: return false
 	var id: String = unit.def.ability; var ok := false
@@ -122,21 +123,22 @@ func _owned(unit, kind: String) -> Array:
 func _turret(unit) -> bool:
 	var old := _owned(unit, "turret")
 	if not _drop(unit, "turret", 1.5): return false
-	for d in old: d._expire()
+	if combat.mode != combat.GHOST: for d in old: d._expire()
 	return true
 
 func _mine(unit) -> bool:
 	var old := _owned(unit, "mine")
 	if not _drop(unit, "mine", 1.0): return false
-	if old.size() >= MAX_MINES: old[0]._expire()
+	if old.size() >= MAX_MINES and combat.mode != combat.GHOST: old[0]._expire()
 	return true
 
 # ---------------------------------------------------------------- self
 
 func _cloak(unit) -> bool:
-	if unit.cloaked: return false
-	unit.cloaked = true
-	unit.add_buff("cloak", 7.0 if unit.is_hero else 8.0)
+	if unit.cloaked and not unit.remote: return false
+	if not unit.remote:                  # otherwise its own computer says when it is veiled
+		unit.cloaked = true
+		unit.add_buff("cloak", 7.0 if unit.is_hero else 8.0)
 	var p: Vector3 = unit.global_position + Vector3.UP * 0.95
 	# the outline breaks into dim splinters that slide upward and go dark
 	for i in 14: fx.bit("gem", p + Vector3(randf_range(-0.35, 0.35), randf_range(-0.8, 0.8), randf_range(-0.35, 0.35)), Vector3(randf_range(-0.4, 0.4), randf_range(0.6, 1.8), randf_range(-0.4, 0.4)), Color("5a5478"), randf_range(0.35, 0.7), 0.09, 4.0, 0.5, 0.7)
@@ -178,7 +180,7 @@ func _shockwave(unit) -> bool:
 		if not combat.line_of_sight(p + Vector3.UP, c): continue
 		var k: float = 1.0 - 0.6 * clampf(combat.gap_to(n, p) / radius, 0.0, 1.0)
 		combat.hurt(n, damage * k, unit, "shockwave", c, false, 1.6, 1.0, unit.team)
-		if is_instance_valid(n) and n.has_method("launch") and n.get("alive"):
+		if is_instance_valid(n) and n.has_method("launch") and n.get("alive") and combat.mode != combat.GHOST:
 			var away := c - p; away.y = 0.0
 			n.launch(away.normalized() * 11.0 * k + Vector3.UP * 5.5 * k)
 			if n.has_method("add_buff") and not n.is_hero: n.add_buff("slow", 1.6, 0.6)
@@ -206,7 +208,7 @@ func _heal_pulse(unit) -> bool:
 	for a in combat.game.units:
 		if not is_instance_valid(a) or not a.alive or a.team != unit.team or a.vehicle != null: continue
 		if a.hp < a.max_hp and a.global_position.distance_to(unit.global_position) <= radius: any = true
-	if not any: return false
+	if not any and combat.mode != combat.GHOST: return false
 	for a in combat.game.units.duplicate():
 		if is_instance_valid(a) and a.alive and a.team == unit.team and a.vehicle == null and a.global_position.distance_to(unit.global_position) <= radius: a.heal(amount, unit)
 	_add("mend", unit, 4.0, {"radius": radius})
@@ -226,7 +228,9 @@ func _scan(unit) -> bool:
 	var t: float = combat.now() + SCAN_TIME; var p: Vector3 = unit.global_position; var f: Dictionary = Fx.FLAVOUR[fx.flavour_of(unit)]
 	for n in combat.targets_near(p, SCAN_RADIUS, unit.team, false):
 		if n.has_method("add_buff"): n.add_buff("scanned", SCAN_TIME)
-		if n.get("cloaked") and n.global_position.distance_to(p) < 24.0: n.cloaked = false
+		if n.get("cloaked") and n.global_position.distance_to(p) < 24.0 and combat.mode != combat.GHOST:
+			n.cloaked = false
+			if n.get("remote"): combat.game.net.tell(["unveil"], 0, n.person)
 		var id: int = n.get_instance_id()
 		if _marks.has(id): _marks[id].until = t; _marks[id].team = unit.team
 		else: _marks[id] = {"node": null, "target": n, "until": t, "team": unit.team}
@@ -288,13 +292,13 @@ func _drag_hook(unit) -> bool:
 	if combat._is(node, 2):
 		var to: Vector3 = unit.global_position - node.global_position; var dist := to.length()
 		combat.hurt(node, 45.0 if unit.is_hero else 25.0, unit, "drag_hook", p, false, 1.0, 1.0, unit.team)
-		if is_instance_valid(node) and node.alive:
+		if is_instance_valid(node) and node.alive and combat.mode != combat.GHOST:
 			node.launch(to.normalized() * clampf((dist - 1.8) * 2.0, 0.0, 34.0) + Vector3.UP * (3.5 + maxf(to.y, 0.0) * 1.2))
 			if node.has_method("add_buff"): node.add_buff("stun", 0.55 if not node.is_hero else 0.2)
 		_add("hook", unit, 0.4, {"target": node, "point": p})
 	else:
 		var to: Vector3 = p - unit.global_position; var dist := to.length()
 		var flat := Vector3(to.x, 0, to.z)
-		unit.launch(flat.normalized() * clampf(flat.length() * 1.7, 0.0, 26.0) + Vector3.UP * clampf(5.0 + maxf(to.y, 0.0) * 1.5, 5.0, 15.0))
+		combat.shove(unit, flat.normalized() * clampf(flat.length() * 1.7, 0.0, 26.0) + Vector3.UP * clampf(5.0 + maxf(to.y, 0.0) * 1.5, 5.0, 15.0))
 		_add("hook", unit, clampf(dist * 0.03, 0.2, 0.6), {"target": null, "point": p})
 	return true

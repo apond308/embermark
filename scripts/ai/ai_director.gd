@@ -58,31 +58,39 @@ func setup(m: Node) -> void:
 ##   mercy      : on top of that, a person who keeps dying gets some slack until it goes better. It never makes things harder
 const TEAM_STEP := 0.05          # skill per person of difference between the sides
 const CROWD := 2.1               # aim error of attackers beyond the first few on one person: they pin rather than kill
-var mercy := 0.0
-var _p_kills := 0.0
-var _p_deaths := 0.0
+var _form := {}                  # person -> [recent kills, recent deaths, mercy]
 var _attackers := {}             # person's instance id -> {brain id: time until}
 
 func humans(t: int) -> int:
 	var h: Array = match_node.cfg.get("humans", [])
-	return int(h[t]) if h.size() == 2 else (1 if int(match_node.cfg.get("player_team", -1)) == t else 0)
+	return int(h[t]) if h.size() == 2 else match_node.people_on(t)
 
 func team_skill(t: int) -> float:
 	return clampf(difficulty + clampf(TEAM_STEP * (humans(1 - t) - humans(t)), -0.25, 0.25), 0.02, 1.0)
 
 func is_human(e) -> bool:
 	if e == null or not is_instance_valid(e): return false
-	if e.get("is_player") == true: return true
-	return e.has_method("can_enter") and e.seats.any(func(s): return s != null and is_instance_valid(s) and s.get("is_player") == true)
+	return _who(e) != 0
 
-func human_notice() -> float: return lerpf(0.5, 1.0, difficulty) * (1.0 - 0.25 * mercy)
+## The person who plays this soldier or rides this vehicle, 0 when nobody does.
+func _who(e) -> int:
+	if e == null or not is_instance_valid(e): return 0
+	var id = e.get("person")
+	if id != null: return id
+	var seats = e.get("seats")
+	if seats is Array: for s in seats: if s != null and is_instance_valid(s) and s.person != 0: return s.person
+	return 0
+
+func _mercy(e) -> float: return _form[_who(e)][2] if _form.has(_who(e)) else 0.0
+
+func human_notice(e) -> float: return lerpf(0.5, 1.0, difficulty) * (1.0 - 0.25 * _mercy(e))
 ## Share of a bot's damage that a person takes.
-func human_guard() -> float: return lerpf(0.5, 1.0, difficulty) * (1.0 - 0.15 * mercy)
-func human_delay() -> float: return 0.5 * (1.0 - difficulty) + 0.25 * mercy
+func human_guard(e) -> float: return lerpf(0.5, 1.0, difficulty) * (1.0 - 0.15 * _mercy(e))
+func human_delay(e) -> float: return 0.5 * (1.0 - difficulty) + 0.25 * _mercy(e)
 
 func human_amp(b) -> float:
 	if b.target == null or not b.target_visible or not is_human(b.target): return 1.0
-	var k := lerpf(3.0, 1.0, difficulty) + 0.7 * mercy
+	var k := lerpf(3.0, 1.0, difficulty) + 0.7 * _mercy(b.target)
 	if difficulty >= 0.95: return k
 	var key: int = b.target.get_instance_id(); var on: Dictionary = _attackers.get_or_add(key, {})
 	for i in on.keys(): if on[i] < now: on.erase(i)
@@ -91,10 +99,12 @@ func human_amp(b) -> float:
 
 func _score_person(u, killer) -> void:
 	if difficulty >= 0.95: return
-	if u.get("is_player") == true: _p_deaths = _p_deaths * 0.85 + 1.0; _p_kills *= 0.85; _attackers.erase(u.get_instance_id())
-	elif is_human(killer): _p_kills += 1.0
+	var lost := _who(u); var won := _who(killer)
+	if lost != 0 and won != 0: return      # what people do to each other says nothing about the bots
+	if lost != 0: var f: Array = _form.get_or_add(lost, [0.0, 0.0, 0.0]); f[1] = f[1] * 0.85 + 1.0; f[0] *= 0.85; _attackers.erase(u.get_instance_id())
+	elif won != 0: _form.get_or_add(won, [0.0, 0.0, 0.0])[0] += 1.0
 	else: return
-	mercy = clampf((_p_deaths * 1.5 - _p_kills) / 6.0, 0.0, 1.0)
+	var g: Array = _form[lost if lost != 0 else won]; g[2] = clampf((g[1] * 1.5 - g[0]) / 6.0, 0.0, 1.0)
 
 func _ready() -> void:
 	Bus.unit_damaged.connect(_on_damaged)
@@ -104,8 +114,10 @@ func _ready() -> void:
 	Bus.post_captured.connect(func(_p, _t): _plan_soon())
 	Bus.post_neutralized.connect(func(_p, _t): _plan_soon())
 
-func _wanted(_t: int) -> int:
-	return int(match_node.cfg.get("bots_per_team", 16))
+## Bots a side should have. Online, the side with fewer people gets bots to make up for it, so both armies are the same size.
+func _wanted(t: int) -> int:
+	var n := int(match_node.cfg.get("bots_per_team", 16))
+	return n + maxi(0, humans(1 - t) - humans(t)) if match_node.get("net") != null else n
 
 func _physics_process(dt: float) -> void:
 	if match_node == null or not enabled or match_node.get("over") == true: return
@@ -217,7 +229,7 @@ func _consider_hero(t: int) -> void:
 	var h: Array = match_node.hero_available(t)
 	if h.is_empty(): _hero_seen[t] = -1.0; return
 	if _hero_seen[t] < 0.0: _hero_seen[t] = now
-	if int(match_node.cfg.get("player_team", -1)) == t and now - _hero_seen[t] < HERO_PLAYER_GRACE: return
+	if humans(t) > 0 and now - _hero_seen[t] < HERO_PLAYER_GRACE: return
 	var own: Array = match_node.open_posts(t)
 	var post = _spawn_post(t, own)
 	if post == null: return

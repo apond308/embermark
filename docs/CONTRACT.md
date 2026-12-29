@@ -120,3 +120,12 @@ listens to Bus; pooled 3D players. music.gd: generative original music, `play(mo
 ## Command-line flags (core, for tests): after `--`
 `--auto=<map>` starts a match straight away; `--f=concord,syndicate`; `--bots=12`; `--spectate`; `--shot=<name>:<sec>` (repeatable) saves shots/<name>.png at match time;
 `--quit=<sec>`; `--speed=<n>` time scale; `--screen=<name>` opens a menu screen; `--stats` prints every 5 s: fps, tickets, post owners, units alive, kills. `--class=<id>` auto-deploys the player.
+
+## Online additions
+
+- `match.people` maps a person's id to their name, team and soldier; `match.me` is the person at this computer (1 offline). `unit.person` is 0 for bots.
+- Test `unit.person != 0` for "a person", and `unit.is_player` only for "the person at this computer".
+- `match.net` is null offline. `match.guest` is true on a guest, where rules, bots and damage must not run: ask the host through `match.net`.
+- Every soldier, vehicle and placed thing has the same `nid` on all computers.
+- `combat.mode` says what an attack may do: REAL, GHOST (show only) or MINE (report hits to the host).
+- Worlds must be built from fixed seeds, or guests would see different ground.

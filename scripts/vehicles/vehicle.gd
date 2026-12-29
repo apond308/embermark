@@ -48,6 +48,9 @@ var altitude := 0.0
 var landed := true
 var boost_energy := 100.0
 var last_attacker = null
+var nid := 0                                      ## number shared by all computers in an online battle
+var remote := false                              ## driven on another computer; `track` holds what it reports
+var track: RefCounted = preload("res://scripts/net/track.gd").new()
 var last_hit_time := -100.0
 
 var _t := 0.0
@@ -176,8 +179,13 @@ func can_enter(unit) -> bool:
 
 func enter(unit) -> bool:
 	if not can_enter(unit): return false
-	var fresh := is_empty(); var seat := 0
+	var seat := 0
 	while _rider(seat) != null: seat += 1
+	put(unit, seat)
+	return true
+
+func put(unit, seat: int) -> void:
+	var fresh := is_empty()
 	seats[seat] = unit
 	unit.vehicle = self; unit.seat = seat
 	unit.visible = false; unit.collision_layer = 0; unit.collision_mask = 0
@@ -186,8 +194,17 @@ func enter(unit) -> bool:
 		team = unit.team; model.set_team_color(_team_color())
 	if seat == 0: cmd.aim_yaw = yaw; cmd.aim_pitch = 0.0; _clear_drive()
 	else: cmd.gunner_yaw = yaw; cmd.gunner_pitch = 0.0; cmd.gunner_fire = false
+	_hand_over()
 	Bus.vehicle_entered.emit(self, unit)
-	return true
+
+## Online: whoever drives also moves the hull. Called whenever the driver changes.
+func _hand_over() -> void:
+	var net = match.get("net") if match != null else null
+	if net == null: return
+	var d = _rider(0); var was := remote
+	remote = not net.runs(d) if (d != null or net.guest) else false
+	if remote and not was: track.clear()
+	elif was and not remote and track.at(net.time_for(self)): velocity = track.vel; forward_speed = velocity.dot(forward())
 
 func can_exit(_unit) -> bool:
 	return not (airborne() and altitude > EXIT_ALTITUDE)
@@ -204,6 +221,7 @@ func exit(unit) -> void:
 	if unit.alive: unit.collision_layer = LAYER_UNITS; unit.collision_mask = 1 | 4 | 8
 	unit.yaw = aim_yaw if seat == 0 else gunner_yaw
 	unit.vehicle = null; unit.seat = -1
+	if alive: _hand_over()
 	Bus.vehicle_exited.emit(self, unit)
 
 func _clear_drive() -> void:
@@ -247,17 +265,35 @@ func _physics_process(delta: float) -> void:
 	for i in 3: _cool[i] = maxf(0.0, _cool[i] - delta)
 	_boosting = cmd.boost and has_driver() and boost_energy > 1.0 and absf(cmd.throttle) > 0.1 and def["class"] != "heavy"
 	boost_energy = clampf(boost_energy + (-28.0 if _boosting else 14.0) * delta, 0.0, 100.0)
-	if def.move == "flyer": _fly(delta)
+	if remote: _follow(delta)
+	elif def.move == "flyer": _fly(delta)
 	elif not _asleep(): _drive(delta)
 	basis = Basis.from_euler(Vector3(pitch, yaw, roll))
 	_aim(delta)
-	if has_driver():
+	if has_driver() and _ours(0):
 		if cmd.fire: _shoot(0, 0, def.guns[0])
 		if cmd.alt_fire and def.guns.size() > 1: _shoot(1, 0, def.guns[1])
-	if cmd.gunner_fire and def.gunner != "" and seats.size() > 1 and _rider(1) != null: _shoot(2, 1, def.gunner)
+	if cmd.gunner_fire and def.gunner != "" and seats.size() > 1 and _rider(1) != null and _ours(1): _shoot(2, 1, def.gunner)
+	if remote: _update_smoke(); return
 	if velocity.length_squared() > RAM_SPEED * RAM_SPEED and (def.move != "flyer" or altitude < 4.0): _ram()
 	_keep_inside()
 	_update_smoke()
+
+## Are the guns of this seat worked on this computer?
+func _ours(seat: int) -> bool:
+	var net = match.get("net") if match != null else null
+	return net == null or net.runs(_rider(seat))
+
+## Goes where the driver's computer (or the host) says it is.
+func _follow(delta: float) -> void:
+	if not track.at(match.net.time_for(self)): return
+	var old := yaw
+	global_position = track.pos; yaw = track.yaw; pitch = track.pitch; roll = track.roll; velocity = track.vel
+	yaw_rate = lerpf(yaw_rate, wrapf(yaw - old, -PI, PI) / delta, 0.2); forward_speed = Vector3(velocity.x, 0, velocity.z).dot(forward())
+	landed = track.flags & 1 != 0; _grounded = track.flags & 2 != 0; _boosting = track.flags & 4 != 0
+	if def.move == "flyer":
+		var hit := _cast(global_position + Vector3.UP, global_position + Vector3.DOWN * 250.0)
+		altitude = global_position.y - hit.position.y if not hit.is_empty() else 250.0
 
 ## Parked and settled ground vehicles skip their physics.
 func _asleep() -> bool:
@@ -340,7 +376,7 @@ func _land_hard(v: float) -> void:
 # ------------------------------------------------------------------ flight
 
 func _fly(delta: float) -> void:
-	var pilot = _rider(0); var human: bool = pilot != null and pilot.is_player
+	var pilot = _rider(0); var human: bool = pilot != null and pilot.person != 0
 	var near := _probe(2.5)
 	if near: altitude = global_position.y - _ground_y
 	else:
@@ -420,6 +456,8 @@ func _ram() -> void:
 	if match == null: return
 	var size: Vector3 = def.size; var driver = _rider(0); var speed := velocity.length()
 	var reach := size.length() * 0.5 + 1.0
+	var c = match.get("combat"); var was: int = c.mode if c != null else 0
+	if c != null and match.get("net") != null: c.mode = match.net.mode_for(self, driver)
 	for u in match.units:
 		if not is_instance_valid(u) or not u.alive or u.vehicle != null or u.team == team: continue
 		if u.global_position.distance_squared_to(global_position) > reach * reach: continue
@@ -433,6 +471,7 @@ func _ram() -> void:
 		var fling := (velocity * 0.7 + to.normalized() * 4.0) * (0.35 if u.is_hero else 1.0)
 		u.launch(Vector3(fling.x, 4.5 + speed * 0.12, fling.z))
 		u.take_damage((speed - RAM_SPEED + 2.0) * (14.0 if def["class"] == "heavy" else 8.0), driver, "ram", u.global_position + Vector3.UP)
+	if c != null: c.mode = was
 	if _rammed.size() > 40: _rammed.clear()
 
 # ------------------------------------------------------------------ guns
@@ -474,6 +513,7 @@ func _shoot(slot: int, seat: int, weapon_id: String) -> void:
 func take_damage(amount: float, attacker, weapon_id: String, hit_pos := Vector3.ZERO, _headshot := false) -> void:
 	if not alive or amount <= 0.0: return
 	if attacker != null and not is_instance_valid(attacker): attacker = null
+	if match != null and match.get("guest") == true: self.match.net.report_hit(self, amount, attacker, weapon_id, hit_pos, false); return      # the host decides
 	hp -= amount; last_hit_time = _t
 	if attacker != null: last_attacker = attacker
 	if hit_pos != Vector3.ZERO and amount > 40.0:
@@ -482,7 +522,7 @@ func take_damage(amount: float, attacker, weapon_id: String, hit_pos := Vector3.
 	if hp <= 0.0: _destroy(attacker, weapon_id)
 
 func repair(amount: float) -> void:
-	if alive and amount > 0.0: hp = minf(max_hp, hp + amount)
+	if alive and amount > 0.0 and not (match != null and match.get("guest") == true): hp = minf(max_hp, hp + amount)
 
 func _update_smoke() -> void:
 	var h := hp / max_hp

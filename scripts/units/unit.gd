@@ -33,7 +33,11 @@ var class_id := ""
 var def := {}
 var faction := ""
 var team := 0
-var is_player := false
+var is_player := false           # the person at this computer
+var person := 0                  # which person plays this soldier, 0 for a bot. See match.people
+var nid := 0                     # number shared by all computers in an online battle
+var remote := false              # moved by another computer; `track` holds what it reports
+var track: RefCounted = null
 var is_hero := false
 var unit_name := ""
 var hp := 100.0
@@ -104,6 +108,7 @@ func setup(match_: Node, class_id_: String, team_: int, is_player_: bool) -> voi
 		weapons.append({"id": id, "def": wd, "mag": int(wd.mag), "reserve": int(wd.reserve * float(mods.get("reserve", 1.0))), "heat": 0.0, "next_time": 0.0, "reloading_until": 0.0})
 
 func _ready() -> void:
+	track = preload("res://scripts/net/track.gd").new()
 	collision_layer = LAYER_UNIT; collision_mask = MASK
 	floor_max_angle = deg_to_rad(50.0); floor_snap_length = 0.45; floor_block_on_wall = true; floor_constant_speed = true
 	max_slides = 4; safe_margin = 0.02
@@ -166,7 +171,10 @@ func spread_mult() -> float:
 
 # ------------------------------------------------------------------ buffs
 
-func add_buff(name_: String, seconds: float, value := 1.0) -> void: buffs[name_] = {"until": now() + seconds, "value": value}
+func add_buff(name_: String, seconds: float, value := 1.0) -> void:
+	buffs[name_] = {"until": now() + seconds, "value": value}
+	var net = _net()
+	if net != null: net.buffed(self, name_, seconds, value)
 func clear_buff(name_: String) -> void: buffs.erase(name_)
 func has_buff(name_: String) -> bool:
 	if not buffs.has(name_): return false
@@ -200,6 +208,7 @@ func _physics_process(delta: float) -> void:
 		_corpse(delta); return
 	var t := now()
 	_expire_buffs(t)
+	if remote: _follow(delta, t); return
 	if vehicle != null:
 		if is_instance_valid(vehicle): _ride(); return
 		vehicle = null
@@ -214,6 +223,45 @@ func _process(delta: float) -> void:
 	_step_vis = lerpf(_step_vis, 0.0, 1.0 - exp(-delta * 14.0))
 	model.position.y = _step_vis
 	model.animate(delta, self)
+
+## The online battle this soldier is part of, or null.
+func _net(): return _m.get("net") if _m != null else null
+func _guest() -> bool: return _m != null and _m.get("guest") == true
+
+## Takes position and stance from the reports of the computer that controls this soldier, and makes the matching sounds and motions.
+func _follow(delta: float, t: float) -> void:
+	if mods.has("regen") and hp < max_hp and t - last_hit_time > 5.0 and not _guest(): hp = minf(max_hp, hp + float(mods.regen) * delta)
+	if vehicle != null:
+		if is_instance_valid(vehicle): global_position = vehicle.global_position
+		else: vehicle = null
+		return
+	if not track.at(_net().time_for(self)): _apply_yaw(); return
+	var f: int = track.flags; var was_air := not grounded; var was_rolling := rolling
+	global_position = track.pos; yaw = track.yaw; pitch = track.pitch; velocity = track.vel; _hvel = Vector3(velocity.x, 0, velocity.z); _apply_yaw()
+	sprinting = f & 2 != 0; aiming = f & 4 != 0; grounded = f & 8 != 0; rolling = f & 16 != 0
+	_set_low(f & 17 != 0, f & 1 != 0)
+	if cloaked != (f & 32 != 0): cloaked = f & 32 != 0
+	var wi := (f >> 8) & 3
+	if wi != weapon_index and wi < weapons.size():
+		current_weapon().reloading_until = 0.0; weapon_index = wi
+		if model: model.play("swap")
+	var w := current_weapon()
+	if f & 64 != 0 and w.reloading_until <= 0.0:
+		w.reloading_until = t + float(w.def.reload) * float(mods.get("reload", 1.0)); Bus.reload_started.emit(self, w.id)
+		if model: model.play("reload")
+	elif f & 64 == 0 and w.reloading_until > 0.0: w.reloading_until = 0.0
+	if rolling and not was_rolling and model: model.play("roll")
+	if not grounded:
+		if not was_air and velocity.y > 2.0:
+			Bus.jumped.emit(self)
+			if model: model.play("jump")
+		_vy = velocity.y
+	elif was_air:
+		if _vy < -2.5:
+			Bus.landed.emit(self, -_vy)
+			if model: model.play("land")
+		_vy = 0.0
+	_steps(delta)
 
 func _apply_yaw() -> void:
 	pitch = clampf(pitch, -PITCH_LIMIT, PITCH_LIMIT)
@@ -233,7 +281,7 @@ func _move(delta: float, t: float) -> void:
 	var busy: bool = bool(cmd.get("fire", false)) or t < _throw_until
 	rolling = t < _roll_until
 	aiming = bool(cmd.get("aim", false)) and not rolling and not stunned
-	if mods.has("regen") and hp < max_hp and t - last_hit_time > 5.0: hp = minf(max_hp, hp + float(mods.regen) * delta)
+	if mods.has("regen") and hp < max_hp and t - last_hit_time > 5.0 and not _guest(): hp = minf(max_hp, hp + float(mods.regen) * delta)
 	# sprint and stamina
 	var want_sprint: bool = bool(cmd.get("sprint", false)) and mv.y > 0.35 and not aiming and not busy and not stunned
 	if _exhausted and energy > 25.0: _exhausted = false
@@ -321,7 +369,10 @@ func _move(delta: float, t: float) -> void:
 		if n.length_squared() > 0.01:
 			n = n.normalized(); var into := _hvel.dot(n)
 			if into < 0.0: _hvel -= n * into * 0.8
-	# footsteps by distance travelled
+	_steps(delta)
+
+## Footsteps by distance travelled.
+func _steps(delta: float) -> void:
 	if grounded and not rolling:
 		var sp := Vector2(_hvel.x, _hvel.z).length()
 		if sp > 1.0:
@@ -391,6 +442,8 @@ func _separate() -> void:
 ## Throw this unit (explosions, dash, hover kick, hooks).
 func launch(vel: Vector3) -> void:
 	if not alive or vehicle != null: return
+	var net = _net()
+	if net != null and net.divert_launch(self, vel): return
 	_hvel = Vector3(vel.x, 0, vel.z); _vy = vel.y; velocity = vel
 	if vel.y > 0.5: grounded = false; _coyote = 0.0
 	_launch_until = now() + 0.45; _roll_until = -1.0
@@ -505,10 +558,12 @@ func _use_ability(t: float) -> void:
 	if r is bool and not r: return         # combat refused: no cooldown
 	if model: model.play("ability")
 	if ability_ready_at == before: ability_ready_at = t + float(def.cooldown) * float(mods.get("cooldown", 1.0))
+	if _net() != null: _net().ability_done(self)
 
 ## Refill from a crate: one spare magazine for each weapon and a grenade. Returns true if anything was gained.
 func add_ammo() -> bool:
 	var gained := false
+	if remote and person != 0 and not _guest(): _net().tell(["ammo"], 0, person); return true      # only their own computer counts their rounds
 	for w: Dictionary in weapons:
 		var full := int(w.def.reserve * float(mods.get("reserve", 1.0)))
 		if int(w.def.mag) > 0 and int(w.reserve) < full:
@@ -517,7 +572,7 @@ func add_ammo() -> bool:
 	return gained
 
 func heal(amount: float, healer = null) -> void:
-	if not alive or amount <= 0.0 or hp >= max_hp: return
+	if not alive or amount <= 0.0 or hp >= max_hp or _guest(): return
 	var got := minf(amount, max_hp - hp)
 	hp += got
 	Bus.unit_healed.emit(self, got, healer)
@@ -525,13 +580,14 @@ func heal(amount: float, healer = null) -> void:
 func take_damage(amount: float, attacker, weapon_id: String, hit_pos := Vector3.ZERO, headshot := false) -> void:
 	if not alive or amount <= 0.0: return
 	if attacker != null and not is_instance_valid(attacker): attacker = null
+	if _guest(): _net().report_hit(self, amount, attacker, weapon_id, hit_pos, headshot); return      # the host decides
 	amount *= buff_value("resist") * _trait_guard(attacker, weapon_id, headshot)
 	if has_buff("shield"):
 		var src := hit_pos
 		if attacker != null and attacker is Node3D: src = attacker.global_position
 		var to := src - global_position; to.y = 0.0
 		if src != Vector3.ZERO and to.normalized().dot(forward()) > 0.35: amount *= clampf(buff_value("shield", 0.25), 0.0, 1.0)
-	if is_player and attacker != null and attacker != self and _m != null and is_instance_valid(_m.get("ai")) and _m.ai.has_method("human_guard"): amount *= _m.ai.human_guard()
+	if person != 0 and attacker != null and attacker != self and attacker.get("person") in [0, null] and _m != null and is_instance_valid(_m.get("ai")) and _m.ai.has_method("human_guard"): amount *= _m.ai.human_guard(self)
 	if amount <= 0.0: return
 	hp -= amount
 	last_hit_time = now()
@@ -543,6 +599,16 @@ func take_damage(amount: float, attacker, weapon_id: String, hit_pos := Vector3.
 	if hp <= 0.0:
 		_death_push(attacker, hit_pos, headshot)
 		die(attacker, weapon_id)
+
+## Online guest: the host says we were hurt.
+func feel(amount: float, attacker, weapon_id: String, hit_pos: Vector3) -> void:
+	hp = maxf(0.1, hp - amount); last_hit_time = now()
+	if attacker != null: last_attacker = attacker
+	if cloaked and amount > 4.0: cloaked = false
+	if model:
+		model.play("hit")
+		if hit_pos != Vector3.ZERO: model.hit_from(to_local(hit_pos))
+	Bus.unit_damaged.emit(self, amount, attacker, weapon_id, hit_pos)
 
 ## Damage multiplier from the race traits of both sides.
 func _trait_guard(attacker, weapon_id: String, headshot: bool) -> float:
@@ -599,7 +665,8 @@ func _corpse(delta: float) -> void:
 func _use() -> void:
 	if _m == null: return
 	var v := nearest_vehicle()
-	if v and v.has_method("enter"): v.enter(self)
+	if v and _guest(): _net().ask(["use", v.nid])
+	elif v and v.has_method("enter"): v.enter(self)
 
 ## Closest vehicle this unit could climb into right now, or null. The HUD can use it for a prompt.
 func nearest_vehicle() -> Node3D:
@@ -639,5 +706,6 @@ func _ride() -> void:
 	global_position = vehicle.global_position
 	if _pressed("use") and vehicle.has_method("exit"):
 		var v := vehicle
-		v.exit(self)
+		if _guest(): _net().ask(["exit"])
+		else: v.exit(self)
 	_remember()

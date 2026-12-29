@@ -32,6 +32,7 @@ var flavour := "neutral"
 var half_height := 0.5
 var scale_mul := 1.0
 var uses := 0
+var nid := 0                  # number shared by all computers in an online battle
 
 var _born := 0.0
 var _next := 0.0
@@ -107,12 +108,12 @@ func _mesh_node(m: Mesh, parent: Node3D) -> void:
 # ---------------------------------------------------------------- behaviour
 
 func _physics_process(delta: float) -> void:
-	var t: float = combat.now()
+	var t: float = combat.now(); var guest := _guest()      # a guest is told what happens to it
 	if not alive:
-		if kind == "emplacement" and t >= _rebuild_at: _rebuild()
+		if kind == "emplacement" and t >= _rebuild_at and not guest: _rebuild()
 		return
 	var life: float = SPEC[kind].life
-	if life > 0.0 and t - _born > life: _expire(); return
+	if not guest and life > 0.0 and t - _born > life: _expire(); return
 	if owner_unit != null and not is_instance_valid(owner_unit): owner_unit = null
 	match kind:
 		"turret", "emplacement": _sentry(delta, t)
@@ -120,9 +121,18 @@ func _physics_process(delta: float) -> void:
 			if t >= _next:
 				_next = t + 0.1
 				_glow.visible = t - _born < MINE_ARM or fmod(t, 1.2) < 0.15
-				if t - _born > MINE_ARM and not combat.targets_near(global_position + Vector3.UP * 0.4, 1.3, team, false).is_empty(): _detonate()
+				if not guest and t - _born > MINE_ARM and not combat.targets_near(global_position + Vector3.UP * 0.4, 1.3, team, false).is_empty(): _detonate()
 		"medkit", "ammo_crate":
-			if t >= _next: _next = t + 0.5; _aid(t)
+			if t >= _next and not guest: _next = t + 0.5; _aid(t)
+
+func _guest() -> bool: return combat.game != null and combat.game.get("guest") == true
+func _say(how: String) -> void:
+	if combat.game != null and combat.game.get("net") != null: combat.game.net.deploy_off(self, how)
+
+## Turn a sentry's head toward a shot the host says it fired.
+func face(dir: Vector3) -> void:
+	if _head == null: return
+	var l := global_basis.inverse() * dir; _yaw = atan2(-l.x, -l.z); _pitch = asin(clampf(l.y, -1.0, 1.0)); _head.rotation = Vector3(_pitch, _yaw, 0)
 
 func _aid(t: float) -> void:
 	for u in combat.game.units:
@@ -160,7 +170,7 @@ func _sentry(delta: float, t: float) -> void:
 	_head.rotation = Vector3(_pitch, _yaw, 0)
 	if flavour == "crystal": _head.position.y = 1.08 + sin(t * 2.2) * 0.05
 	aimed = _target != null and absf(angle_difference(_yaw, want_y)) < 0.07 and absf(_pitch - want_p) < 0.1
-	if aimed and t >= _next_shot:
+	if aimed and t >= _next_shot and not _guest():
 		_burst += 1
 		_next_shot = t + 0.2 + (0.55 if _burst % 6 == 0 else 0.0)
 		var dir := -_head.global_basis.z.normalized()
@@ -169,7 +179,7 @@ func _sentry(delta: float, t: float) -> void:
 ## Sentries go easier on a person, by the same rule as the bots; 0 against bots and on the hardest setting.
 func _slack(e) -> float:
 	var ai = combat.game.get("ai")
-	return ai.human_delay() if ai != null and is_instance_valid(ai) and ai.has_method("human_delay") and ai.is_human(e) else 0.0
+	return ai.human_delay(e) if ai != null and is_instance_valid(ai) and ai.has_method("human_delay") and ai.is_human(e) else 0.0
 
 func _acquire() -> void:
 	var from := _head.global_position
@@ -189,7 +199,7 @@ func _acquire() -> void:
 func _mend_hulls() -> void:
 	for v in combat.game.vehicles:
 		if is_instance_valid(v) and v.alive and v.team == team and v.hp < v.max_hp and combat.gap_to(v, global_position + Vector3.UP * 0.8) < 7.0:
-			v.repair(6.0)
+			if not _guest(): v.repair(6.0)
 			var f: Dictionary = Fx.FLAVOUR[flavour]
 			combat.fx.beam(global_position + Vector3.UP * 0.6, combat.center_of(v), f.col, 0.05, 0.32, Fx.Beam.WAVE if flavour == "crystal" else Fx.Beam.THREAD, 1.6)
 			return
@@ -208,7 +218,7 @@ func _claim() -> void:
 
 func _detonate() -> void:
 	if not alive: return
-	alive = false
+	alive = false; _say("blow")
 	combat.fx.ctx_flavour = flavour
 	combat.explode(global_position + Vector3.UP * 0.25, 4.8, 150.0, owner_unit, team, "mine", 3.2)
 	queue_free()
@@ -216,29 +226,34 @@ func _detonate() -> void:
 func take_damage(amount: float, attacker, _weapon_id: String, _hit_pos := Vector3.ZERO, _headshot := false) -> void:
 	if not alive or amount <= 0.0: return
 	if attacker != null and is_instance_valid(attacker) and attacker.get("team") == team and attacker != owner_unit: return
+	if _guest(): combat.game.net.report_hit(self, amount, attacker, _weapon_id, _hit_pos, false); return
 	hp -= amount
 	if hp > 0.0: return
 	hp = 0.0
 	if kind == "mine": _detonate.call_deferred(); return
-	alive = false
+	_down()
+
+## Broken by enemies.
+func _down(quiet := false) -> void:
+	alive = false; hp = 0.0; _say("down")
 	var p := global_position + Vector3.UP * half_height; var f: Dictionary = Fx.FLAVOUR[flavour]
 	combat.fx.flash(p, f.hot, 1.4, 0.15, 2.0)
 	for i in 12: combat.fx.bit("gem" if flavour == "crystal" else "lump", p, combat.fx._hemi(Vector3.UP, 1.0) * randf_range(2, 6), f.bit if i % 2 else f.bit2, 1.8, randf_range(0.08, 0.18), half_height)
 	for i in 6: combat.fx.smoke(p, combat.fx._rv(1.5) + Vector3.UP, f.smoke, 1.2, 0.3, 1.2, 0.8, 0.7, f.col)
 	if kind == "emplacement":
 		_rebuild_at = combat.now() + REBUILD_TIME; _visual.visible = false; _shape.disabled = true; _target = null
-		combat.fx.smoke_column(global_position + Vector3.UP * 0.3, 6.0, flavour)
+		if not quiet: combat.fx.smoke_column(global_position + Vector3.UP * 0.3, 6.0, flavour)
 	else: queue_free()
 
 func repair(amount: float) -> void:
-	if alive: hp = minf(max_hp, hp + amount)
+	if alive and not _guest(): hp = minf(max_hp, hp + amount)
 
 func _rebuild() -> void:
-	alive = true; hp = max_hp; _visual.visible = true; _shape.disabled = false; _born = combat.now()
+	alive = true; hp = max_hp; _visual.visible = true; _shape.disabled = false; _born = combat.now(); _say("up")
 
 func _expire() -> void:
 	if not alive: return
-	alive = false; collision_layer = 0
+	alive = false; collision_layer = 0; _say("expire")
 	for i in 5: combat.fx.smoke(global_position + Vector3.UP * half_height, combat.fx._rv(1.0) + Vector3.UP * 0.5, Fx.FLAVOUR[flavour].smoke, 0.8, 0.2, 0.8, 0.0, 0.4)
 	var tw := create_tween(); tw.tween_property(_visual, "scale", Vector3.ONE * 0.05, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(queue_free)

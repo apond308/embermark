@@ -105,7 +105,7 @@ func _process(d: float) -> void:
 		spawn.visible = want
 		if want: spawn.open()
 	var hold := InputMap.has_action("scoreboard") and Input.is_action_pressed("scoreboard"); _board.visible = hold and not spawn.visible
-	if c and "ui_blocked" in c: c.ui_blocked = spawn.visible or (_map_open and u != null and false)
+	if c and "ui_blocked" in c: c.ui_blocked = spawn.visible or bool(Kit.g(m, "menu_open", false)) or (_map_open and u != null and false)
 	_overlay_update(u, c); queue_redraw()
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -176,6 +176,7 @@ func _draw() -> void:
 func _paint() -> void:
 	var u := me(); var c := _controller(); var scoped: bool = u != null and _scoped(u, c)
 	if u or team < 0: _world_marks(u, scoped)
+	if not scoped and not _map_open: _friends(u)
 	_tickets()
 	if _result.is_empty():
 		if u:
@@ -189,6 +190,16 @@ func _paint() -> void:
 	_feed_draw(); _messages(); _warnings(u, c)
 	if _map_open: _big_map()
 	if not _result.is_empty(): _end_banner()
+
+## Names over the people on our side of an online battle.
+func _friends(u: Object) -> void:
+	var cam := _cam(); if cam == null or m.get("net") == null: return
+	for o in m.units:
+		if not is_instance_valid(o) or not o.alive or o == u or o.person == 0 or (int(o.team) != team and team >= 0): continue
+		var p: Vector3 = o.global_position + Vector3.UP * (float(o.def.height) + 0.45 if o.vehicle == null else float(o.vehicle.def.size.y) + 0.9)
+		if cam.is_position_behind(p): continue
+		var s := cam.unproject_position(p); if not Rect2(Vector2.ZERO, size).has_point(s): continue
+		var d := cam.global_position.distance_to(p); Kit.text(self, s, o.unit_name if d < 60.0 else "%s  %d m" % [o.unit_name, roundi(d)], 15, Color(Kit.HOT, 0.95), "bold", 1, 4)
 
 func _tickets() -> void:
 	var cx := size.x / 2; var w := minf(330.0, size.x * 0.27); var y := 34.0
@@ -416,7 +427,7 @@ func draw_map(ci: CanvasItem, r: Rect2) -> void:
 	for o in m.units:
 		if not is_instance_valid(o) or not o.alive or o.vehicle != null: continue
 		if int(o.team) != team and team >= 0 and not _on_map(o): continue
-		var q := map_point(o.global_position, r); if r.has_point(q): ci.draw_circle(q, 5, Color(0, 0, 0, 0.6)); ci.draw_circle(q, 3.6, Kit.HOT if o.is_player else _bright(int(o.team)))
+		var q := map_point(o.global_position, r); if r.has_point(q): ci.draw_circle(q, 5, Color(0, 0, 0, 0.6)); ci.draw_circle(q, 3.6, Kit.HOT if o.is_player else (Color.WHITE if o.person != 0 else _bright(int(o.team))))
 	ci.draw_rect(r.grow(5), Kit.BRASS.darkened(0.25), false, 2)
 	for p: Vector2 in [r.position + Vector2(-5, -5), Vector2(r.end.x + 5, r.position.y - 5), r.end + Vector2(5, 5), Vector2(r.position.x - 5, r.end.y + 5)]: ci.draw_circle(p, 6, Kit.BRASS); ci.draw_circle(p - Vector2(1.5, 1.5), 2, Kit.HOT)
 func _big_map() -> void:

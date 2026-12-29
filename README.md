@@ -15,6 +15,10 @@ You need [Godot 4.8](https://godotengine.org/download) (standard build). It has 
 
 - **macOS:** double-click `play.command`, or run `/Applications/Godot.app/Contents/MacOS/Godot --path .` from this folder.
 - **Other systems (untested):** open `project.godot` in Godot and press Play.
+- **As an app:** `tools/build_mac.sh` makes `builds/Embermark-mac.zip`, which runs on a Mac without Godot (see [Development](docs/DEVELOPMENT.md#building-the-mac-app)).
+
+Online play needs a key for the lobby server, `lobby.key`, which is not in this repository. Without it everything else works and the
+Online page says what is missing.
 
 ## What's in it
 
@@ -24,6 +28,7 @@ You need [Godot 4.8](https://godotengine.org/download) (standard build). It has 
 - **36 vehicles:** a scout, a heavy and a flyer per race. Eight races use repainted hulls from the first four
 - **Instant Action:** any world, any two races, 4 to 24 soldiers per side, or just watch
 - **Campaign:** twelve races invade each other's worlds. Strike, defend, and sign pacts with up to two allies
+- **Online:** up to 8 people plus bots, on the same side or against each other. Host a game, or join by code or from the list
 - **Codex:** a 3D viewer for every soldier, hero and vehicle
 
 ## Controls
@@ -56,6 +61,8 @@ vibration under **Settings > Controller**.
 
 - **Balance:** the twelve races are still being tuned. In bot matches the Aumer Aerie and Ferrum Syndicate have won the least.
 - **Aim assist** has been tuned with simulated input; how it feels on a real controller still needs feedback.
+- **Online** has been tested with copies on one computer and through the real lobby and relay, but not yet between two homes. If the host
+  leaves, the game ends for everyone.
 - **On exit,** Godot may print "ObjectDB instances were leaked". The cause has not been traced.
 
 ## Documentation

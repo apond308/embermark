@@ -20,6 +20,8 @@ func build() -> void:
 	var row := Kit.hbox(10); row.alignment = BoxContainer.ALIGNMENT_END; v.add_child(row); var lp := Kit.last_match
 	if lp.has("score") and me >= 0: var mine := Kit.label("You: %d kills, %d deaths, %d captures" % [lp.kills, lp.deaths, lp.captures], 17, Kit.CHALK, "bold"); mine.size_flags_horizontal = SIZE_EXPAND_FILL; row.add_child(mine)
 	if _campaign: var b := Kit.button("Back to the table", func(): go("campaign"), true); row.add_child(b); b.grab_focus.call_deferred()
+	elif Net.online:
+		back_to = "room"; row.add_child(Kit.button("Leave the game", func(): Net.close(); go("online"))); var b := Kit.button("Back to the room", func(): go("room"), true); row.add_child(b); b.grab_focus.call_deferred()
 	else:
 		row.add_child(Kit.button("Title", func(): go("title"))); row.add_child(Kit.button("Change battle", func(): go("instant")))
 		if not cfg.is_empty(): var b := Kit.button("Fight again", func(): go("match", cfg), true); row.add_child(b); b.grab_focus.call_deferred()
@@ -44,6 +46,6 @@ class Roster extends Control:
 			var s: Dictionary = r[1]; var mine: bool = s.get("player", s.get("is_player", false)) or (player_key != null and r[0] == player_key) or str(s.get("name", "")) in ["You", "Player"]
 			if mine: draw_rect(Rect2(6, y - 16, size.x - 12, step), Color(K.EMBER, 0.24))
 			elif i % 2 == 0: draw_rect(Rect2(6, y - 16, size.x - 12, step), Color(0.85, 0.93, 1, 0.035))
-			var col := Color.WHITE if mine else K.CHALK; K.text(self, Vector2(18, y), str(s.get("name", "Soldier")).left(26), 15, col, "bold" if mine else "body"); var vals := [s.get("kills", 0), s.get("deaths", 0), s.get("captures", 0), s.get("score", 0)]
+			var col := Color.WHITE if mine else K.CHALK; K.text(self, Vector2(18, y), str(s.get("name", "Soldier")).left(26), 15, K.HOT if int(s.get("person", 0)) != 0 and not mine and Net.online else col, "bold" if mine else "body"); var vals := [s.get("kills", 0), s.get("deaths", 0), s.get("captures", 0), s.get("score", 0)]
 			for k in 4: K.text(self, Vector2(cx[k], y), str(int(vals[k])), 17, col, "num", 1)
 			y += step; i += 1

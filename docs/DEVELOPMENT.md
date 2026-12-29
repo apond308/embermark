@@ -52,6 +52,10 @@ The scripts expect Godot in `/Applications`.
 | `tools/run.sh 50 res://tools/test_pad.tscn -- --auto=proving_ground --class=con_warden --quit=22` | Battle with simulated controller input |
 | `tools/race_balance.sh` | 48 bot matches: how often each race wins |
 | `tools/run.sh 57 --headless --fixed-fps 60 res://tools/test_senses.tscn -- --auto=proving_ground --f=concord,syndicate --class=con_warden --bots=6 --what=notice` | How long bots take to notice and shoot at each distance. `--bots=12 --what=duel --difficulty=0.5` measures the edge a person gets |
+| `tools/run.sh 30 --headless res://tools/compile_all.tscn` | Compiles every script with the autoloads in place. Run this first |
+| `tools/test_online.sh <name> --secs=40 --lag=0.05 -- --lag=0.05 --loss=0.03` | Two copies of the game play one battle with made-up lag and loss, and what they saw is compared. Host options come before `--`, guest options after it; a second `--` adds a third copy that may join late. Also `--ride`, `--wreck`, `--again`, `--cheat`, `--map=`, `--f0=`, `--f1=`, `--lobby --file=<path>` (through the real lobby); `WINDOWS=1` with `--pics` saves pictures |
+| `tools/run.sh 90 --headless res://tools/test_online_pages.tscn -- --role=host --file=<path>` | Uses the Online pages through the real lobby by controller; start a second copy with `--role=guest` for the keyboard |
+| `tools/run.sh 40 --resolution 2560x1600 res://tools/test_speed.tscn -- --auto=windmill_steppe --bots=16 --spectate --detail=1` | Time to draw one picture |
 | `tools/check.sh <files>` | Parse check; reports false errors for scripts that use `Bus` |
 | `tools/run.sh <seconds> <args>` | Runs Godot with a hard time limit |
 
@@ -61,6 +65,28 @@ the scripts work without it.
 After changing `data.gd`, refresh the content reference:
 
     tools/run.sh 30 --headless --script res://tools/make_content_doc.gd
+
+## Online play
+
+- `scripts/net/net.gd` (autoload `Net`): the room, its people and terms, and starting battles together.
+- `scripts/net/battle.gd`: keeps one battle in step. `scripts/net/track.gd` smooths what is seen of others.
+- `scripts/net/lobby_client.gd`: finds other players through the lobby and links the games directly with WebRTC (`addons/webrtc_native`), or
+  through a relay where a direct link is impossible.
+
+The host runs bots, rules, posts, health and deaths. Everybody's own soldier, and any vehicle they drive, moves on their own computer. A shot
+is judged by the shooter's computer against what they see, and the host checks that it was possible. Raise `Net.VERSION` whenever a
+change means that old and new builds can no longer play together.
+
+In GDScript, everything after a one-line `if x:` belongs to the `if`, even after a `;`. That has caused several bugs here.
+
+## Building the Mac app
+
+1. Install Godot's 4.8 export templates (Editor > Manage Export Templates).
+2. Put the lobby's key in `lobby.key` in the project folder. Git ignores it; **never commit it**. The build packs it into the app.
+3. Run `tools/build_mac.sh`. It builds, signs, checks the signature, checks that the app reaches the lobby, and writes `builds/Embermark-mac.zip`.
+
+The app is not notarised by Apple, so on another Mac the first start is refused. Open **System Settings > Privacy & Security**, scroll down
+and choose **Open Anyway**.
 
 ## Command-line flags
 
@@ -80,4 +106,5 @@ Put these after `--`, for example `tools/run.sh 90 -- --auto=frostworks --specta
 | `--shot=<name>:<seconds>` | Save a screenshot; repeatable |
 | `--stats` | Print battle statistics every 5 seconds |
 | `--speed=<n>` | Time scale |
+| `--online-check` | Say whether this copy can reach the lobby and link games, then quit |
 | `--quit=<seconds>` | Exit after this long |

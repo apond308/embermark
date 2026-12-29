@@ -1,6 +1,7 @@
 extends Node
 ## Owns the flow of the whole game: title -> menus -> loading -> match + hud -> results, plus pause, sound, music and the
 ## command-line switches used for testing (see docs/CONTRACT.md). Extra switches beyond the contract:
+##   --online-check (can this copy reach the lobby and link two games? prints the answer and quits)
 ##   --team=0|1   --tickets=<n>   --difficulty=<0..1>   --no-heroes   --fp (start in first person)
 
 const UI_DIR := "res://scripts/ui/"
@@ -28,6 +29,7 @@ var _over_t := -1.0
 var _busy_shot := false
 var _loading_match := false
 var _last_cfg := {}
+var _queued := {}                # an online battle that began while another was still loading
 var _probe: Node = null          # test observer, only with --stats
 
 func _ready() -> void:
@@ -42,12 +44,18 @@ func _ready() -> void:
 	sfx = _service("res://scripts/audio/sfx.gd", "Sfx")
 	music = _service("res://scripts/audio/music.gd", "Music")
 	Bus.match_ended.connect(_on_match_ended)
+	Net.starting.connect(_start_online); Net.entered.connect(func(): if match_node == null and not _loading_match: show_screen("room"))
+	Net.halted.connect(func(): _queued = {}; leave_match(); show_screen("room"))
+	Net.lost.connect(func(why):
+		if current == "online": return      # that page shows it itself
+		_queued = {}; leave_match(); show_screen("online", {"note": why}))
 	if _args.speed != 1.0:
 		# keep each physics step the same length, just run more of them
 		Engine.time_scale = _args.speed
 		Engine.physics_ticks_per_second = int(60 * _args.speed)
 		Engine.max_physics_steps_per_frame = maxi(8, int(8 * _args.speed))
-	if _args.auto != "": start_match(_auto_cfg())
+	if _args.has("online-check"): _online_check()
+	elif _args.auto != "": start_match(_auto_cfg())
 	else: show_screen(_args.screen if _args.screen != "" else "title", {})
 
 var _quitting := false
@@ -94,6 +102,9 @@ func navigate(to: String, payload: Dictionary = {}) -> void:
 			else: start_match(payload)
 		_:
 			leave_match()
+			if Net.online and to != "results":      # every other page is outside the room
+				if to != "room": Net.close()
+			elif to == "room": to = "online"
 			show_screen(to, payload)
 
 func show_screen(id: String, payload: Dictionary = {}) -> void:
@@ -136,12 +147,16 @@ func _plain_menu(id: String) -> Control:
 		b.pressed.connect(func(): navigate(it[1], it[2]))
 	return root
 
+func _start_online(cfg: Dictionary) -> void:
+	if _loading_match: _queued = cfg; leave_match()
+	else: start_match(cfg)
+
 # --- match ----------------------------------------------------------------------------------------------------------
 
 func start_match(cfg: Dictionary) -> void:
 	if _loading_match: return
-	_loading_match = true
 	leave_match()
+	_loading_match = true
 	_clear_screen()
 	current = "match"
 	_last_cfg = cfg.duplicate(true)
@@ -154,6 +169,7 @@ func start_match(cfg: Dictionary) -> void:
 	match_node = m
 	add_child(m)
 	await m.ready_to_start
+	if match_node != m: _load_cancelled(m); return
 	_apply_sun_setting()
 	_make_hud()
 	for i in 90:                      # reading the overhead map back stalls the picture, so do it behind the loading page
@@ -161,6 +177,8 @@ func start_match(cfg: Dictionary) -> void:
 		await get_tree().process_frame
 	if _args.stats and ResourceLoader.exists("res://tools/battle_probe.gd"):
 		_probe = load("res://tools/battle_probe.gd").new(); _probe.setup(m); m.add_child(_probe)
+	if m.net != null: await m.net.all_ready(m)
+	if match_node != m: _load_cancelled(m); return
 	m.start()
 	_clock = 0.0; _stats_t = 0.0; _over_t = -1.0
 	_loading_match = false
@@ -168,6 +186,12 @@ func start_match(cfg: Dictionary) -> void:
 	_play_music("battle")
 	if _args["class"] != "": _auto_deploy()
 	if _args.get("fp", false) and m.controller != null: m.controller.first_person = true
+
+## The battle went away while it was loading: the host left, or began another.
+func _load_cancelled(m: Node) -> void:
+	remove_child(m); m.queue_free()
+	_loading_match = false; _hide_loading()
+	if not _queued.is_empty(): var c := _queued; _queued = {}; start_match(c)
 
 func _apply_sun_setting() -> void:
 	var settings := _script(UI_DIR + "settings.gd")
@@ -188,7 +212,8 @@ func leave_match() -> void:
 	if hud != null and is_instance_valid(hud): _hud_layer.remove_child(hud); hud.queue_free()
 	hud = null
 	if match_node != null and is_instance_valid(match_node):
-		remove_child(match_node); match_node.queue_free()
+		if match_node.net != null: match_node.net.finish()
+		if not _loading_match: remove_child(match_node); match_node.queue_free()      # half built, it is thrown away once it is done
 	match_node = null
 	_over_t = -1.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -210,11 +235,12 @@ func _auto_deploy() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if match_node == null or _loading_match or not e.is_action_pressed("pause"): return
 	get_viewport().set_input_as_handled()
-	if get_tree().paused: resume()
+	if get_tree().paused or pause_menu != null: resume()
 	elif not match_node.over: open_pause()
 
 func open_pause() -> void:
-	get_tree().paused = true
+	if Net.online: match_node.menu_open = true
+	else: get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var s := _script(UI_DIR + "pause.gd")
 	pause_menu = s.new() if s != null else _plain_pause()
@@ -230,6 +256,7 @@ func resume() -> void:
 func _close_pause() -> void:
 	if pause_menu != null and is_instance_valid(pause_menu): pause_menu.queue_free()
 	pause_menu = null
+	if match_node != null and is_instance_valid(match_node): match_node.menu_open = false
 
 func _plain_pause() -> Control:
 	var root := ColorRect.new(); root.color = Color(0.04, 0.05, 0.06, 0.78); root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -307,8 +334,19 @@ func _parse_args() -> void:
 				if cut > 0: _args.shots.append({"name": val.left(cut).validate_filename(), "at": val.substr(cut + 1).to_float()})
 			"quit": _args.quit = val.to_float()
 			"speed": _args.speed = clampf(val.to_float(), 0.1, 20.0)
-			"stats", "fp", "spectate", "no-heroes": _args[key] = true
+			"stats", "fp", "spectate", "no-heroes", "online-check": _args[key] = true
 			"auto", "screen", "class", "f", "bots", "team", "tickets", "difficulty": _args[key] = val
+
+func _online_check() -> void:
+	var why: String = Net.trouble()
+	if why == "":
+		var answer := [""]
+		Net.rooms_listed.connect(func(r): answer[0] = "lobby reached, %d open games" % r.size()); Net.lost.connect(func(w): answer[0] = "FAILED: " + w)
+		Net.find_rooms(); var left := 10.0
+		while answer[0] == "" and left > 0.0: left -= get_process_delta_time(); await get_tree().process_frame
+		var a := WebRTCPeerConnection.new(); var made := a.initialize({"iceServers": []}) == OK
+		why = "%s; direct links %s" % [answer[0] if answer[0] != "" else "FAILED: no answer", "work" if made else "FAILED"]
+	print("ONLINE ", why); quit_game()
 
 func _auto_cfg() -> Dictionary:
 	var cfg := {"map": _args.auto, "factions": ["concord", "syndicate"], "player_team": 0, "bots_per_team": 16, "tickets": 150,

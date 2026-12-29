@@ -68,6 +68,9 @@ func is_neutralising() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_scan += delta
+	if _match.get("guest") == true:
+		if _scan >= SCAN_INTERVAL: _scan = 0.0; _collect()      # an online guest only watches
+		return
 	if _scan >= SCAN_INTERVAL:
 		_step(_scan)
 		_scan = 0.0
@@ -126,6 +129,17 @@ func _push(t: int, dt: float) -> void:
 		team = t; capturing_team = -1
 		_flare = 1.6
 		Bus.post_captured.emit(self, t)
+
+## Online guest: the host's word on how this post stands: [team, capturing_team, progress, contested]
+func hear(s: Array) -> void:
+	team = s[0]; capturing_team = s[1]; progress = s[2]; contested = s[3]
+	Bus.post_progress.emit(self)
+
+## Online guest: taken by `t`, or stripped from `prev` when t is -1.
+func take(t: int, prev := -1) -> void:
+	team = t; progress = 0.0; _flare = 1.6 if t >= 0 else 0.6
+	if t >= 0: capturing_team = -1; Bus.post_captured.emit(self, t)
+	else: Bus.post_neutralized.emit(self, prev)
 
 # --- visuals -------------------------------------------------------------------------------------------------------
 

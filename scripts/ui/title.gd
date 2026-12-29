@@ -8,10 +8,11 @@ func build() -> void:
 	var w := Worlds.new(); w.interactive = false; w.show_names = false; w.mouse_filter = MOUSE_FILTER_IGNORE; add_child(w)
 	w.anchor_left = 0.42; w.anchor_right = 1.0; w.anchor_top = 0.10; w.anchor_bottom = 0.92; w.modulate.a = 0.95
 	for id in Worlds.POS: w.owners[id] = Data.native_of(id)
-	var v := Kit.vbox(9); add_child(v); v.anchor_top = 0.0; v.anchor_bottom = 1.0; v.offset_left = 62; v.offset_right = 420; v.offset_top = 78; v.offset_bottom = -36
-	var logo := Mark.new(); logo.custom_minimum_size = Vector2(400, 150); v.add_child(logo)
-	v.add_child(Kit.label("Twelve worlds. Twelve races. One last fire.", 17, Kit.MUTED)); v.add_child(Kit.spacer(18))
+	var v := Kit.vbox(8); add_child(v); v.anchor_top = 0.0; v.anchor_bottom = 1.0; v.offset_left = 62; v.offset_right = 420; v.offset_top = 52; v.offset_bottom = -36
+	var logo := Mark.new(); logo.custom_minimum_size = Vector2(400, 146); v.add_child(logo)
+	v.add_child(Kit.label("Twelve worlds. Twelve races. One last fire.", 17, Kit.MUTED)); v.add_child(Kit.spacer(8))
 	var first := _item(v, "Instant Action", "One battle, your rules", func(): go("instant")); _item(v, "Campaign", "Invade, defend and make allies", func(): go("campaign"))
+	_item(v, "Online", "Host or join with friends", func(): go("online"))
 	_item(v, "Codex", "Every soldier, hero and vehicle", func(): go("codex")); _item(v, "Settings", "Sound, aim, picture", func(): go("settings")); _item(v, "Quit", "", func(): go("quit"))
 	first.grab_focus.call_deferred()
 

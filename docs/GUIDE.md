@@ -88,3 +88,17 @@ You earn supply each turn and can spend it on one bonus for the next battle:
 | Old Campaigners | 3 | Enemy bots fight worse |
 
 Progress saves automatically.
+
+## Playing online
+
+Choose **Online** on the title page and enter a name.
+
+- **Host a game** opens a room and shows a five-character code. Give the code to your friends, or leave the room in the public list.
+  The host picks the world, the armies and the rules, and starts the battle.
+- **Join with a code**, or pick a room under **Open games**. You can also join while a battle is under way.
+- **Change side** in the room decides whether you fight together or against each other. Bots fill both armies to the same size.
+
+The host's computer runs the battle, so the host should have the better connection and keep the game open and in front. The battle does not
+stop while a menu is open. If a guest leaves, the battle goes on; if the host leaves, it ends for everyone.
+
+On a slower Mac, set **Settings > Picture > Detail** to Balanced or Fast. Text stays sharp.

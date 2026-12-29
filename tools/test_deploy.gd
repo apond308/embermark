@@ -55,7 +55,7 @@ func aims(m) -> void:
 		m.cfg.factions[0] = race; var cls: Array = Data.FACTIONS[race].classes + Data.FACTIONS[race].heroes; var sheet := Image.create(1280, 240 * cls.size(), false, Image.FORMAT_RGB8); var row := 0
 		for id in cls:
 			if m.is_player_alive(): m.player_switch_to_spectate()
-			m.controller.spectating = false; m.controller.first_person = false; m._pending_player = {"class": id, "post": m.posts_of(0)[0]}; m._player_died_at = -99.0; m._try_player_spawn(); await secs(0.25)
+			m.controller.spectating = false; m.controller.first_person = false; m.people[1].pending = {"class": id, "post": m.posts_of(0)[0]}; m.people[1].died_at = -99.0; m._try_spawn(1); await secs(0.25)
 			if not m.is_player_alive(): print("no spawn ", id); row += 1; continue
 			m.player.hp = 99999.0; m.controller.view_pitch = 0.0
 			for shot in 3:
