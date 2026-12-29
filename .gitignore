@@ -12,3 +12,6 @@ shots/*
 *.new
 *.log
 .DS_Store
+# keys stay on this computer
+.env
+.env.*
